@@ -78,7 +78,7 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "index.html",
-    "revision": "0.h1vsrnr04jg"
+    "revision": "0.6j09ah8kd9"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
@@ -107,6 +107,15 @@ define(['./workbox-afac4cd2'], (function (workbox) { 'use strict';
     "cacheName": "sunny-paws-voices-cache",
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 80,
+      maxAgeSeconds: 31536000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+  workbox.registerRoute(/\/mediapipe\/.*\.(wasm|tflite|js)$/i, new workbox.CacheFirst({
+    "cacheName": "sunny-paws-selfie-ml-cache",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 10,
       maxAgeSeconds: 31536000
     }), new workbox.CacheableResponsePlugin({
       statuses: [0, 200]

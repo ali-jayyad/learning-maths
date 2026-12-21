@@ -1,7 +1,9 @@
 import {
   ActivityId,
   BADGES,
+  CustomStickerItem,
   ItemKind,
+  MAX_CUSTOM_STICKERS,
   NUMBER_WORDS,
   ShapeKind,
   SHAPES_CATALOG,
@@ -123,6 +125,7 @@ export interface PlayerProgress {
   unlockedStickerIds: string[];
   unlockedBadgeIds: string[];
   placedStickers: PlacedSticker[];
+  customStickers: CustomStickerItem[];
   voiceEnabled: boolean;
   soundEnabled: boolean;
   musicEnabled: boolean;
@@ -654,6 +657,7 @@ export function createInitialProgress(): PlayerProgress {
     placedStickers: [
       { id: 'st-apple', x: 26, y: 66, rotation: -8, scale: 1 },
     ],
+    customStickers: [],
     voiceEnabled: true,
     soundEnabled: true,
     musicEnabled: true,
@@ -843,7 +847,9 @@ export function toggleStickerPlacement(
   stickerId: string,
   rng: RngFn = Math.random
 ): PlayerProgress {
-  if (!current.unlockedStickerIds.includes(stickerId)) {
+  const isBuiltInUnlocked = current.unlockedStickerIds.includes(stickerId);
+  const isCustomSticker = current.customStickers.some((s) => s.id === stickerId);
+  if (!isBuiltInUnlocked && !isCustomSticker) {
     return current;
   }
   const exists = current.placedStickers.some((p) => p.id === stickerId);
@@ -865,6 +871,53 @@ export function toggleStickerPlacement(
         scale: 1,
       },
     ],
+  };
+}
+
+export function addCustomSticker(
+  current: PlayerProgress,
+  sticker: CustomStickerItem,
+  rng: RngFn = Math.random
+): PlayerProgress {
+  const trimmedName = sticker.name.replace(/\s+/g, ' ').trim().slice(0, 18) || 'My Selfie!';
+  const normalized: CustomStickerItem = {
+    ...sticker,
+    name: trimmedName,
+  };
+  const nextCustom = [
+    normalized,
+    ...current.customStickers.filter((s) => s.id !== normalized.id),
+  ].slice(0, MAX_CUSTOM_STICKERS);
+
+  const keptIds = new Set(nextCustom.map((s) => s.id));
+  const cleanedPlaced = current.placedStickers.filter(
+    (p) => !p.id.startsWith('custom-') || keptIds.has(p.id)
+  );
+
+  return {
+    ...current,
+    customStickers: nextCustom,
+    placedStickers: [
+      ...cleanedPlaced.filter((p) => p.id !== normalized.id),
+      {
+        id: normalized.id,
+        x: randomInt(26, 74, rng),
+        y: randomInt(30, 72, rng),
+        rotation: randomInt(-8, 8, rng),
+        scale: 1.05,
+      },
+    ],
+  };
+}
+
+export function deleteCustomSticker(
+  current: PlayerProgress,
+  stickerId: string
+): PlayerProgress {
+  return {
+    ...current,
+    customStickers: current.customStickers.filter((s) => s.id !== stickerId),
+    placedStickers: current.placedStickers.filter((p) => p.id !== stickerId),
   };
 }
 
@@ -948,6 +1001,19 @@ export function parseStoredProgress(raw: string | null): PlayerProgress {
               typeof p.y === 'number'
           )
         : fallback.placedStickers,
+      customStickers: Array.isArray(parsed.customStickers)
+        ? parsed.customStickers
+            .filter(
+              (c): c is CustomStickerItem =>
+                typeof c === 'object' &&
+                c !== null &&
+                typeof c.id === 'string' &&
+                typeof c.name === 'string' &&
+                typeof c.dataUrl === 'string' &&
+                c.dataUrl.startsWith('data:image/')
+            )
+            .slice(0, MAX_CUSTOM_STICKERS)
+        : [],
       voiceEnabled:
         typeof parsed.voiceEnabled === 'boolean' ? parsed.voiceEnabled : true,
       soundEnabled:

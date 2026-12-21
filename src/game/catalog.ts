@@ -79,6 +79,15 @@ export interface StickerItem {
   borderHex: string;
 }
 
+export interface CustomStickerItem {
+  id: string;
+  name: string;
+  dataUrl: string;
+  createdAt: number;
+}
+
+export const MAX_CUSTOM_STICKERS = 8;
+
 export interface BadgeItem {
   id: string;
   name: string;

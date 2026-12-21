@@ -1,28 +1,116 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Award, CheckCircle2, Lock, Volume2 } from 'lucide-react';
-import { ASSETS, BADGES, STICKERS } from '../game/catalog';
+import {
+  Award,
+  Camera,
+  CheckCircle2,
+  Download,
+  Lock,
+  Monitor,
+  Smartphone,
+  Sparkles,
+  Tablet,
+  Trash2,
+  Volume2,
+} from 'lucide-react';
+import {
+  ASSETS,
+  BADGES,
+  CustomStickerItem,
+  MAX_CUSTOM_STICKERS,
+  STICKERS,
+  ThemeId,
+  THEMES,
+} from '../game/catalog';
 import { PlayerProgress } from '../game/mathLogic';
+import {
+  resolveWallpaperSpec,
+  WallpaperFormatId,
+} from '../game/stickerBookLogic';
 import { StarIcon, StickerIconSvg } from '../components/StorybookArt';
-import { playPopSfx, speakSequence, speakText } from '../utils/audio';
+import { SelfieStickerModal } from '../components/SelfieStickerModal';
+import { playPopSfx, playStickerUnlockSfx, speakSequence, speakText } from '../utils/audio';
+import { exportStickerBookWallpaper } from '../utils/wallpaperExport';
 
 interface StickerBookScreenProps {
+  kidName: string;
+  theme: ThemeId;
   progress: PlayerProgress;
   onToggleStickerOnScene: (stickerId: string) => void;
   onMoveSticker: (stickerId: string, xPct: number, yPct: number) => void;
+  onAddCustomSticker: (sticker: CustomStickerItem) => void;
+  onDeleteCustomSticker: (stickerId: string) => void;
 }
 
+const FORMAT_BUTTONS: Array<{
+  id: WallpaperFormatId;
+  label: string;
+  icon: 'auto' | 'phone' | 'tablet' | 'pc';
+}> = [
+  { id: 'auto', label: 'This Screen', icon: 'auto' },
+  { id: 'phone', label: 'Phone', icon: 'phone' },
+  { id: 'tablet', label: 'Tablet', icon: 'tablet' },
+  { id: 'pc', label: 'PC', icon: 'pc' },
+];
+
 export function StickerBookScreen({
+  kidName,
+  theme,
   progress,
   onToggleStickerOnScene,
   onMoveSticker,
+  onAddCustomSticker,
+  onDeleteCustomSticker,
 }: StickerBookScreenProps) {
   const sceneRef = useRef<HTMLDivElement | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [formatId, setFormatId] = useState<WallpaperFormatId>('auto');
+  const [screenSize, setScreenSize] = useState<{ w: number; h: number }>(() => {
+    if (typeof window === 'undefined') return { w: 1440, h: 900 };
+    return {
+      w: window.screen?.width || window.innerWidth || 1440,
+      h: window.screen?.height || window.innerHeight || 900,
+    };
+  });
+  const [includeRibbon, setIncludeRibbon] = useState(true);
+  const [savingWallpaper, setSavingWallpaper] = useState(false);
+  const [wallpaperSavedMsg, setWallpaperSavedMsg] = useState<string | null>(null);
+  const [showSelfieModal, setShowSelfieModal] = useState(false);
+
+  const activeTheme = THEMES[theme];
 
   useEffect(() => {
     speakSequence([{ clipId: 'ui_sticker_welcome' }], progress.voiceEnabled);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const updateScreen = () => {
+      setScreenSize({
+        w: window.innerWidth || window.screen?.width || 1440,
+        h: window.innerHeight || window.screen?.height || 900,
+      });
+    };
+    updateScreen();
+    window.addEventListener('resize', updateScreen);
+    return () => window.removeEventListener('resize', updateScreen);
+  }, []);
+
+  useEffect(() => {
+    if (!wallpaperSavedMsg) return;
+    const t = window.setTimeout(() => setWallpaperSavedMsg(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [wallpaperSavedMsg]);
+
+  const activeSpec = resolveWallpaperSpec(formatId, screenSize.w, screenSize.h);
+  const isPortrait = activeSpec.aspectRatio < 0.85;
+  const isTabletRatio =
+    !isPortrait && activeSpec.aspectRatio >= 1.15 && activeSpec.aspectRatio <= 1.5;
+
+  const previewFrameClass = isPortrait
+    ? 'w-[270px] sm:w-[310px] mx-auto'
+    : isTabletRatio
+      ? 'w-full max-w-[680px] mx-auto'
+      : 'w-full max-w-[920px] mx-auto';
 
   const handleScenePointerDown = (
     e: React.PointerEvent<HTMLButtonElement>,
@@ -61,89 +149,386 @@ export function StickerBookScreen({
     window.addEventListener('pointerup', handleUp);
   };
 
+  const handleDownloadWallpaper = async () => {
+    if (savingWallpaper) return;
+    setSavingWallpaper(true);
+    setWallpaperSavedMsg(null);
+    try {
+      const result = await exportStickerBookWallpaper({
+        progress,
+        kidName,
+        theme,
+        formatId,
+        screenWidth: screenSize.w,
+        screenHeight: screenSize.h,
+        includeAchievementBanner: includeRibbon,
+      });
+      playStickerUnlockSfx(progress.soundEnabled);
+      setWallpaperSavedMsg(
+        `Saved ${result.width}×${result.height} wallpaper! Set it as your ${activeSpec.deviceType} background or lock screen!`
+      );
+      speakText(
+        'Yay! Your sunny sticker book wallpaper is saved!',
+        progress.voiceEnabled
+      );
+    } catch {
+      setWallpaperSavedMsg('Could not save wallpaper right now. Please try again!');
+    } finally {
+      setSavingWallpaper(false);
+    }
+  };
+
+  const renderFormatIcon = (icon: 'auto' | 'phone' | 'tablet' | 'pc') => {
+    const type = icon === 'auto' ? resolveWallpaperSpec('auto', screenSize.w, screenSize.h).deviceType : icon;
+    if (type === 'phone') return <Smartphone className="w-4 h-4" />;
+    if (type === 'tablet') return <Tablet className="w-4 h-4" />;
+    return <Monitor className="w-4 h-4" />;
+  };
+
   return (
     <main className="w-full max-w-6xl mx-auto px-4 sm:px-6 pb-12 pt-2">
+      {showSelfieModal && (
+        <SelfieStickerModal
+          kidName={kidName}
+          theme={theme}
+          onClose={() => setShowSelfieModal(false)}
+          onSaveSticker={(sticker) => {
+            onAddCustomSticker(sticker);
+            setShowSelfieModal(false);
+            playStickerUnlockSfx(progress.soundEnabled);
+            speakText(
+              `Awesome selfie sticker, ${kidName}! Drag it anywhere in your meadow!`,
+              progress.voiceEnabled
+            );
+          }}
+        />
+      )}
+
+      {/* Header + Action Buttons */}
       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
           <h1 className="font-display font-bold text-3xl sm:text-4xl text-[#3A2514]">
             My Sticker Book
           </h1>
-          <p className="text-[#6B5038] font-bold text-base sm:text-lg mt-0.5">
-            Tap any unlocked sticker to put it in your sunny meadow and drag it around!
+          <p className="text-[#6B5038] font-bold text-sm sm:text-base mt-0.5">
+            Decorate your sunny meadow, add your own selfie sticker, and save it as a device wallpaper!
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() =>
-            speakText(
-              `You have ${progress.stars} shiny stars and ${progress.unlockedStickerIds.length} stickers!`,
-              true
-            )
-          }
-          className="toy-btn flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-base border-2 border-[#7DD3FC] shadow-[0_4px_0_#38BDF8] cursor-pointer"
-        >
-          <Volume2 className="w-5 h-5" />
-          <span>Listen</span>
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setShowSelfieModal(true)}
+            disabled={progress.customStickers.length >= MAX_CUSTOM_STICKERS}
+            data-testid="open-selfie-sticker-btn"
+            style={{
+              backgroundColor: activeTheme.accentHex,
+              boxShadow: `0 4px 0 ${activeTheme.accentDarkHex}`,
+            }}
+            className="toy-btn flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-2xl text-white font-display font-bold text-sm sm:text-base cursor-pointer disabled:opacity-60"
+          >
+            <Camera className="w-5 h-5" />
+            <span>Make Selfie Sticker</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadWallpaper}
+            disabled={savingWallpaper}
+            data-testid="save-wallpaper-btn"
+            className="toy-btn flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-2xl bg-[#16A34A] text-white font-display font-bold text-sm sm:text-base shadow-[0_4px_0_#15803D] cursor-pointer disabled:opacity-60"
+          >
+            <Download className="w-5 h-5" />
+            <span>{savingWallpaper ? 'Saving…' : 'Save Wallpaper'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              speakText(
+                `You have ${progress.stars} shiny stars and ${progress.unlockedStickerIds.length + progress.customStickers.length} stickers!`,
+                true
+              )
+            }
+            className="toy-btn flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-sm sm:text-base border-2 border-[#7DD3FC] shadow-[0_4px_0_#38BDF8] cursor-pointer"
+          >
+            <Volume2 className="w-5 h-5" />
+            <span>Listen</span>
+          </button>
+        </div>
       </div>
 
-      {/* Interactive Watercolor Sticker Meadow Scene */}
-      <section className="rounded-[32px] overflow-hidden border-4 border-white shadow-[0_10px_0_#D8BE9944,0_18px_30px_rgba(74,48,24,0.12)] mb-8">
-        <div
-          ref={sceneRef}
-          className="relative w-full aspect-[16/8] min-h-[240px] max-h-[420px] bg-[#E8F6D8] overflow-hidden select-none"
-        >
-          <img
-            src={ASSETS.stickerScene}
-            alt="Sunny watercolor meadow for decorating with stickers"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover pointer-events-none"
-          />
-
-          {progress.placedStickers.length === 0 && (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-              <span className="px-5 py-2.5 rounded-2xl bg-[#FFFDF8]/90 font-display font-bold text-lg text-[#5C442E] shadow-sm">
-                Tap a sticker below to place it here!
-              </span>
-            </div>
-          )}
-
-          {progress.placedStickers.map((placed) => {
-            const sticker = STICKERS.find((s) => s.id === placed.id);
-            if (!sticker) return null;
+      {/* Screen Format Bar for Wallpaper Fit */}
+      <div
+        className="rounded-3xl bg-[#FFFDF8]/95 border-2 border-[#E9DFC9] px-4 py-3 mb-4 flex flex-wrap items-center justify-between gap-3 shadow-xs"
+        data-testid="wallpaper-format-bar"
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-[#6B5038] mr-1">
+            Wallpaper Size:
+          </span>
+          {FORMAT_BUTTONS.map((btn) => {
+            const active = formatId === btn.id;
+            const btnSpec = resolveWallpaperSpec(btn.id, screenSize.w, screenSize.h);
             return (
               <button
-                key={placed.id}
+                key={btn.id}
                 type="button"
-                onPointerDown={(e) =>
-                  handleScenePointerDown(e, sticker.id, sticker.name)
+                onClick={() => setFormatId(btn.id)}
+                aria-pressed={active}
+                data-testid={`wallpaper-format-${btn.id}`}
+                style={
+                  active
+                    ? {
+                        backgroundColor: activeTheme.softBg,
+                        borderColor: activeTheme.accentHex,
+                        color: activeTheme.accentDarkHex,
+                      }
+                    : undefined
                 }
-                aria-label={`${sticker.name} sticker on meadow`}
-                style={{
-                  left: `${placed.x}%`,
-                  top: `${placed.y}%`,
-                  transform: `translate(-50%, -50%) rotate(${placed.rotation}deg) scale(${draggingId === sticker.id ? 1.2 : 1})`,
-                  backgroundColor: sticker.bgHex,
-                  borderColor: '#FFFFFF',
-                }}
-                className="absolute w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg flex items-center justify-center cursor-grab active:cursor-grabbing touch-none transition-transform"
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors ${
+                  active
+                    ? ''
+                    : 'bg-[#FAF6EE] border-[#E5DCCB] text-[#5C442E] hover:bg-[#F3ECE0]'
+                }`}
               >
-                <StickerIconSvg
-                  icon={sticker.icon}
-                  className="w-11 h-11 sm:w-14 sm:h-14 pointer-events-none"
-                />
+                {renderFormatIcon(btn.icon)}
+                <span>{btn.id === 'auto' ? btnSpec.label : btn.label}</span>
+                <span className="opacity-70 text-[11px] font-body font-extrabold">
+                  {btnSpec.ratioLabel}
+                </span>
               </button>
             );
           })}
         </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs font-bold text-[#5C442E] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={includeRibbon}
+              onChange={(e) => setIncludeRibbon(e.target.checked)}
+              className="w-4 h-4 accent-[#F59E0B] rounded cursor-pointer"
+            />
+            <span>Achievement Ribbon</span>
+          </label>
+          <span
+            className="text-xs font-display font-bold text-[#7A5B3E] tabular-nums"
+            data-testid="wallpaper-dimensions-label"
+          >
+            {activeSpec.width} × {activeSpec.height} px
+          </span>
+        </div>
+      </div>
+
+      {wallpaperSavedMsg && (
+        <div
+          role="status"
+          data-testid="wallpaper-saved-banner"
+          className="mb-4 rounded-2xl bg-[#DCFCE7] border-2 border-[#86EFAC] px-4 py-3 text-sm font-bold text-[#14532D] flex items-center gap-2 anim-pop-in"
+        >
+          <Sparkles className="w-5 h-5 text-[#16A34A] shrink-0" />
+          <span>{wallpaperSavedMsg}</span>
+        </div>
+      )}
+
+      {/* Interactive Watercolor Sticker Meadow Scene sized to selected Screen Format */}
+      <section className="mb-8">
+        <div className={previewFrameClass}>
+          <div
+            ref={sceneRef}
+            data-testid="sticker-meadow-canvas"
+            data-wallpaper-format={activeSpec.id}
+            style={{
+              aspectRatio: String(activeSpec.aspectRatio),
+            }}
+            className="relative w-full max-h-[540px] rounded-[32px] overflow-hidden border-4 border-white shadow-[0_10px_0_#D8BE9944,0_18px_30px_rgba(74,48,24,0.14)] bg-[#E8F6D8] select-none transition-all duration-300"
+          >
+            <img
+              src={ASSETS.stickerScene}
+              alt="Sunny watercolor meadow for decorating with stickers"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover pointer-events-none"
+            />
+
+            {progress.placedStickers.length === 0 && (
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none p-4">
+                <span className="px-5 py-2.5 rounded-2xl bg-[#FFFDF8]/90 font-display font-bold text-base sm:text-lg text-[#5C442E] shadow-sm text-center">
+                  Tap any sticker below to place it here!
+                </span>
+              </div>
+            )}
+
+            {progress.placedStickers.map((placed) => {
+              const custom = progress.customStickers.find(
+                (c) => c.id === placed.id
+              );
+              if (custom) {
+                return (
+                  <button
+                    key={placed.id}
+                    type="button"
+                    onPointerDown={(e) =>
+                      handleScenePointerDown(e, custom.id, custom.name)
+                    }
+                    aria-label={`${custom.name} selfie sticker on meadow`}
+                    style={{
+                      left: `${placed.x}%`,
+                      top: `${placed.y}%`,
+                      transform: `translate(-50%, -50%) rotate(${placed.rotation}deg) scale(${draggingId === custom.id ? 1.2 : placed.scale})`,
+                    }}
+                    className="absolute w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none transition-transform"
+                  >
+                    <img
+                      src={custom.dataUrl}
+                      alt={custom.name}
+                      className="w-full h-full object-contain pointer-events-none drop-shadow-md"
+                    />
+                  </button>
+                );
+              }
+
+              const sticker = STICKERS.find((s) => s.id === placed.id);
+              if (!sticker) return null;
+              return (
+                <button
+                  key={sticker.id}
+                  type="button"
+                  onPointerDown={(e) =>
+                    handleScenePointerDown(e, sticker.id, sticker.name)
+                  }
+                  aria-label={`${sticker.name} sticker on meadow`}
+                  style={{
+                    left: `${placed.x}%`,
+                    top: `${placed.y}%`,
+                    transform: `translate(-50%, -50%) rotate(${placed.rotation}deg) scale(${draggingId === sticker.id ? 1.2 : placed.scale})`,
+                    backgroundColor: sticker.bgHex,
+                    borderColor: '#FFFFFF',
+                  }}
+                  className="absolute w-16 h-16 sm:w-20 sm:h-20 rounded-full border-4 shadow-lg flex items-center justify-center cursor-grab active:cursor-grabbing touch-none transition-transform"
+                >
+                  <StickerIconSvg
+                    icon={sticker.icon}
+                    className="w-11 h-11 sm:w-14 sm:h-14 pointer-events-none"
+                  />
+                </button>
+              );
+            })}
+
+            {includeRibbon && (
+              <div
+                className={`pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 max-w-[92%] rounded-full bg-[#FFFDF8]/95 border-2 shadow-sm text-center font-display font-bold leading-tight ${
+                  isPortrait
+                    ? 'px-3 py-1 text-[10px]'
+                    : 'px-4 py-1.5 text-xs sm:text-sm whitespace-nowrap'
+                }`}
+                style={{
+                  borderColor: activeTheme.accentHex,
+                  color: activeTheme.inkHex,
+                }}
+              >
+                {kidName}&apos;s Sunny Paws · ★ {progress.stars} Stars ·{' '}
+                {progress.unlockedBadgeIds.length} Badges
+              </div>
+            )}
+          </div>
+        </div>
       </section>
 
-      {/* Sticker Tray */}
+      {/* Sticker Tray (Selfie Stickers + Built-In Stickers) */}
       <section className="mb-9">
-        <h2 className="font-display font-bold text-2xl text-[#3A2514] mb-4">
-          Stickers ({progress.unlockedStickerIds.length}/{STICKERS.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 className="font-display font-bold text-2xl text-[#3A2514]">
+            Stickers ({progress.unlockedStickerIds.length}/{STICKERS.length}
+            {progress.customStickers.length > 0
+              ? ` + ${progress.customStickers.length} Selfie`
+              : ''}
+            )
+          </h2>
+          {progress.customStickers.length >= MAX_CUSTOM_STICKERS && (
+            <span className="text-xs font-bold text-[#7A5B3E]">
+              Max {MAX_CUSTOM_STICKERS} selfie stickers saved — delete one to add another.
+            </span>
+          )}
+        </div>
+
         <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-4">
+          {/* Quick Selfie Creator Card */}
+          <button
+            type="button"
+            onClick={() => setShowSelfieModal(true)}
+            disabled={progress.customStickers.length >= MAX_CUSTOM_STICKERS}
+            style={{
+              backgroundColor: activeTheme.softBg,
+              borderColor: activeTheme.accentHex,
+            }}
+            className="toy-card rounded-3xl border-3 border-dashed p-3 flex flex-col items-center justify-center text-center cursor-pointer shadow-[0_5px_0_rgba(74,48,24,0.08)] disabled:opacity-50"
+          >
+            <div className="w-14 h-14 rounded-full bg-white flex items-center justify-center shadow-xs">
+              <Camera
+                className="w-7 h-7"
+                style={{ color: activeTheme.accentHex }}
+                strokeWidth={2.5}
+              />
+            </div>
+            <span
+              className="mt-1.5 font-display font-bold text-xs sm:text-sm leading-tight"
+              style={{ color: activeTheme.accentDarkHex }}
+            >
+              Add Selfie!
+            </span>
+          </button>
+
+          {/* Custom Selfie Cutout Stickers */}
+          {progress.customStickers.map((custom) => {
+            const placed = progress.placedStickers.some((p) => p.id === custom.id);
+            return (
+              <div
+                key={custom.id}
+                className="relative rounded-3xl border-3 p-3 flex flex-col items-center justify-center text-center bg-[#FFFDF8] border-[#FBBF24] shadow-[0_5px_0_rgba(74,48,24,0.1)]"
+              >
+                {placed && (
+                  <span
+                    className="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-[#22C55E] border-2 border-white text-white flex items-center justify-center shadow-sm pointer-events-none"
+                    title="Placed in meadow"
+                  >
+                    <CheckCircle2 className="w-4 h-4" strokeWidth={3} />
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onDeleteCustomSticker(custom.id)}
+                  aria-label={`Delete selfie sticker ${custom.name}`}
+                  className="absolute -top-2 -left-2 w-7 h-7 rounded-full bg-[#FFF1F2] border-2 border-[#FDA4AF] text-[#BE123C] flex items-center justify-center shadow-xs hover:bg-[#FFE4E6] cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPopSfx(progress.soundEnabled, placed ? -1 : 2);
+                    speakText(custom.name, progress.voiceEnabled);
+                    onToggleStickerOnScene(custom.id);
+                  }}
+                  aria-label={`Toggle ${custom.name} selfie sticker on meadow`}
+                  className="w-full flex flex-col items-center cursor-pointer"
+                >
+                  <div className="w-14 h-14 flex items-center justify-center">
+                    <img
+                      src={custom.dataUrl}
+                      alt={custom.name}
+                      className="w-14 h-14 object-contain"
+                    />
+                  </div>
+                  <span className="mt-1.5 font-display font-bold text-xs sm:text-sm text-[#3A2514] leading-tight truncate max-w-full">
+                    {custom.name}
+                  </span>
+                </button>
+              </div>
+            );
+          })}
+
+          {/* Built-in Storybook Stickers */}
           {STICKERS.map((sticker) => {
             const unlocked = progress.unlockedStickerIds.includes(sticker.id);
             const placed = progress.placedStickers.some(

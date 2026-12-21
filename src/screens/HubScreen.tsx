@@ -3,13 +3,11 @@ import { Award, Volume2 } from 'lucide-react';
 import { ActivityId, ANIMALS, STICKERS, ThemeId, THEMES } from '../game/catalog';
 import { nextStickerToUnlock, PlayerProgress } from '../game/mathLogic';
 import { StarIcon, StickerIconSvg } from '../components/StorybookArt';
-import { ThemeToggle } from '../components/ThemeToggle';
 import { PWAInstallButton } from '../components/PWAInstallButton';
 
 interface HubScreenProps {
   activeName: string;
   theme: ThemeId;
-  onChangeTheme: (theme: ThemeId) => void;
   progress: PlayerProgress;
   onSelectActivity: (activity: ActivityId) => void;
   onOpenStickers: () => void;
@@ -234,7 +232,6 @@ function ActivityCard({
 export function HubScreen({
   activeName,
   theme,
-  onChangeTheme,
   progress,
   onSelectActivity,
   onOpenStickers,
@@ -266,13 +263,6 @@ export function HubScreen({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
-          <ThemeToggle
-            theme={theme}
-            onChange={onChangeTheme}
-            size="sm"
-            testIdPrefix="hub-theme"
-          />
-
           <button
             type="button"
             onClick={onSpeakWelcome}

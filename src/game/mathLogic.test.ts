@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  addCustomSticker,
   buildAnswerChoices,
   createInitialProgress,
+  deleteCustomSticker,
   generateAdditionRound,
   generateCompareRound,
   generateCountingRound,
@@ -457,6 +459,85 @@ test('offlineManager builds complete artwork, icon, and hosted voice file list a
   assert.equal(formatBytes(0), '0 KB');
   assert.equal(formatBytes(1536), '2 KB');
   assert.equal(formatBytes(2 * 1024 * 1024), '2.0 MB');
+});
+
+import {
+  computeCoverCrop,
+  detectDeviceFormat,
+  getStickerCanvasPlacement,
+  resolvePersonMaskSelection,
+  resolveWallpaperSpec,
+} from './stickerBookLogic';
+
+test('stickerBookLogic resolves phone, tablet, pc, and auto device screen formats accurately', () => {
+  assert.equal(detectDeviceFormat(390, 844), 'phone');
+  assert.equal(detectDeviceFormat(820, 1180), 'tablet');
+  assert.equal(detectDeviceFormat(1440, 900), 'pc');
+
+  const phoneSpec = resolveWallpaperSpec('phone', 1440, 900);
+  assert.equal(phoneSpec.width, 1080);
+  assert.equal(phoneSpec.height, 1920);
+  assert.equal(phoneSpec.ratioLabel, '9:16');
+
+  const autoMobile = resolveWallpaperSpec('auto', 390, 844);
+  assert.equal(autoMobile.deviceType, 'phone');
+  assert.equal(autoMobile.height, 1920);
+  assert.ok(autoMobile.width < autoMobile.height);
+
+  const autoDesktop = resolveWallpaperSpec('auto', 1920, 1080);
+  assert.equal(autoDesktop.deviceType, 'pc');
+  assert.equal(autoDesktop.width, 1920);
+  assert.equal(autoDesktop.height, 1080);
+
+  // Cover crop avoids stretching landscape source on portrait phone
+  const portraitCrop = computeCoverCrop(1600, 900, 1080, 1920);
+  assert.equal(portraitCrop.sh, 900);
+  assert.ok(portraitCrop.sw < 1600 && portraitCrop.sx > 0);
+
+  const spot = getStickerCanvasPlacement(50, 50, 1080, 1920, 1);
+  assert.equal(spot.cx, 540);
+  assert.equal(spot.cy, 960);
+  assert.ok(spot.diameter >= 110);
+});
+
+test('custom selfie stickers add, place, toggle, delete, and survive storage serialization', () => {
+  const base = createInitialProgress();
+  const sampleDataUrl = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB';
+  const added = addCustomSticker(base, {
+    id: 'custom-selfie-1',
+    name: '  Sunny Me!  ',
+    dataUrl: sampleDataUrl,
+    createdAt: 123456,
+  });
+
+  assert.equal(added.customStickers.length, 1);
+  assert.equal(added.customStickers[0].name, 'Sunny Me!');
+  assert.ok(added.placedStickers.some((p) => p.id === 'custom-selfie-1'));
+
+  // Toggling removes from meadow while keeping custom sticker in tray
+  const toggledOff = toggleStickerPlacement(added, 'custom-selfie-1');
+  assert.equal(toggledOff.customStickers.length, 1);
+  assert.ok(!toggledOff.placedStickers.some((p) => p.id === 'custom-selfie-1'));
+
+  const reparsed = parseStoredProgress(JSON.stringify(added));
+  assert.equal(reparsed.customStickers.length, 1);
+  assert.equal(reparsed.customStickers[0].id, 'custom-selfie-1');
+
+  const deleted = deleteCustomSticker(added, 'custom-selfie-1');
+  assert.equal(deleted.customStickers.length, 0);
+  assert.ok(!deleted.placedStickers.some((p) => p.id === 'custom-selfie-1'));
+
+  assert.deepEqual(resolvePersonMaskSelection([], 1), { maskIndex: 0, invert: false });
+  assert.deepEqual(resolvePersonMaskSelection(['person'], 1), { maskIndex: 0, invert: false });
+  assert.deepEqual(resolvePersonMaskSelection(['background'], 1), { maskIndex: 0, invert: true });
+  assert.deepEqual(resolvePersonMaskSelection(['background', 'person'], 2), {
+    maskIndex: 1,
+    invert: false,
+  });
+  assert.deepEqual(resolvePersonMaskSelection(['person', 'background'], 2), {
+    maskIndex: 0,
+    invert: false,
+  });
 });
 
 

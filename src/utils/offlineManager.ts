@@ -244,8 +244,14 @@ export async function downloadAllOfflineContent(
     }
   }
 
-  // Also cache root HTML shell & static voice manifest so reopening offline always loads cleanly
-  const shellUrls = [resolveAppUrl('index.html'), resolveAppUrl('audio/voices/manifest.json')];
+  // Also cache root HTML shell, static voice manifest, and on-device selfie sticker ML assets
+  const shellUrls = [
+    resolveAppUrl('index.html'),
+    resolveAppUrl('audio/voices/manifest.json'),
+    resolveAppUrl('mediapipe/selfie_segmenter.tflite'),
+    resolveAppUrl('mediapipe/wasm/vision_wasm_internal.js'),
+    resolveAppUrl('mediapipe/wasm/vision_wasm_internal.wasm'),
+  ];
   for (const shellUrl of shellUrls) {
     try {
       const res = await fetch(shellUrl, { cache: 'reload' });

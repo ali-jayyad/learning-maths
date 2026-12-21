@@ -1,6 +1,6 @@
 {
   "name": "Sunny Paws Math",
   "description": "A playful kids math adventure with cute animal friends, drag-and-drop counting baskets, interactive finger counting, addition and subtraction mini-games, voice narration, and a collectible sticker book.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["camera"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

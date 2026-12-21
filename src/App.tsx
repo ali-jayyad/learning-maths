@@ -11,7 +11,9 @@ import {
 } from './game/catalog';
 import {
   ActivityDifficulty,
+  addCustomSticker,
   createInitialProgress,
+  deleteCustomSticker,
   movePlacedSticker,
   PlayerProgress,
   recordCorrectAnswer,
@@ -360,7 +362,6 @@ export default function App() {
       {screen === 'title' ? (
         <TitleScreen
           theme={progress.theme}
-          onChangeTheme={handleChangeTheme}
           musicEnabled={progress.musicEnabled}
           onToggleMusic={handleToggleMusic}
           onStart={() => {
@@ -397,7 +398,6 @@ export default function App() {
             <HubScreen
               activeName={activeProfile.name}
               theme={progress.theme}
-              onChangeTheme={handleChangeTheme}
               progress={progress}
               onSelectActivity={(act) => navigate(act)}
               onOpenStickers={() => navigate('stickers')}
@@ -540,12 +540,20 @@ export default function App() {
 
           {screen === 'stickers' && (
             <StickerBookScreen
+              kidName={activeProfile.name}
+              theme={progress.theme}
               progress={progress}
               onToggleStickerOnScene={(id) =>
                 updateProgress((prev) => toggleStickerPlacement(prev, id))
               }
               onMoveSticker={(id, x, y) =>
                 updateProgress((prev) => movePlacedSticker(prev, id, x, y))
+              }
+              onAddCustomSticker={(sticker) =>
+                updateProgress((prev) => addCustomSticker(prev, sticker))
+              }
+              onDeleteCustomSticker={(id) =>
+                updateProgress((prev) => deleteCustomSticker(prev, id))
               }
             />
           )}

@@ -2,11 +2,9 @@ import React from 'react';
 import { Music, Play, Volume2 } from 'lucide-react';
 import { ANIMALS, ASSETS, ThemeId, THEMES } from '../game/catalog';
 import { BrandEmblemSvg } from '../components/StorybookArt';
-import { ThemeToggle } from '../components/ThemeToggle';
 
 interface TitleScreenProps {
   theme: ThemeId;
-  onChangeTheme: (theme: ThemeId) => void;
   musicEnabled: boolean;
   onToggleMusic: () => void;
   onStart: () => void;
@@ -15,7 +13,6 @@ interface TitleScreenProps {
 
 export function TitleScreen({
   theme,
-  onChangeTheme,
   musicEnabled,
   onToggleMusic,
   onStart,
@@ -40,16 +37,6 @@ export function TitleScreen({
         }}
         aria-hidden="true"
       />
-
-      {/* Corner Boy / Girl theme switcher */}
-      <div className="absolute top-4 left-4 sm:top-5 sm:left-6 z-20">
-        <ThemeToggle
-          theme={theme}
-          onChange={onChangeTheme}
-          size="sm"
-          testIdPrefix="title-theme"
-        />
-      </div>
 
       {/* Subtle corner calm music toggle */}
       <button
