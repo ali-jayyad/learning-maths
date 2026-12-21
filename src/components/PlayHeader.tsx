@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Award,
   Bell,
-  Lock,
   Music,
   Volume2,
   VolumeX,
@@ -24,7 +23,6 @@ interface PlayHeaderProps {
   onHome: () => void;
   onOpenStickers: () => void;
   onOpenProfiles: () => void;
-  onOpenGrownUps?: () => void;
   onToggleVoice: () => void;
   onToggleSound: () => void;
   onToggleMusic: () => void;
@@ -42,7 +40,6 @@ export function PlayHeader({
   onHome,
   onOpenStickers,
   onOpenProfiles,
-  onOpenGrownUps,
   onToggleVoice,
   onToggleSound,
   onToggleMusic,
@@ -147,19 +144,6 @@ export function PlayHeader({
         >
           <Bell className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.5} />
         </button>
-
-        {onOpenGrownUps && (
-          <button
-            type="button"
-            onClick={onOpenGrownUps}
-            aria-label="Open Grown-Up Corner"
-            title="Grown-Ups"
-            className="toy-btn flex items-center gap-1.5 p-2 sm:px-3 sm:py-2.5 rounded-2xl bg-[#EEF2FF] text-[#3730A3] font-display font-semibold text-sm border-2 border-[#C7D2FE] shadow-[0_4px_0_#818CF8] whitespace-nowrap cursor-pointer"
-          >
-            <Lock className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.5} />
-            <span className="hidden md:inline">Grown-Ups</span>
-          </button>
-        )}
 
         <button
           type="button"

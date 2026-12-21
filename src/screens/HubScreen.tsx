@@ -3,7 +3,6 @@ import { Award, Volume2 } from 'lucide-react';
 import { ActivityId, ANIMALS, STICKERS, ThemeId, THEMES } from '../game/catalog';
 import { nextStickerToUnlock, PlayerProgress } from '../game/mathLogic';
 import { StarIcon, StickerIconSvg } from '../components/StorybookArt';
-import { PWAInstallButton } from '../components/PWAInstallButton';
 
 interface HubScreenProps {
   activeName: string;
@@ -276,8 +275,6 @@ export function HubScreen({
             <Volume2 className="w-5 h-5" strokeWidth={2.8} />
             <span>Listen</span>
           </button>
-
-          <PWAInstallButton variant="compact" />
         </div>
       </div>
 

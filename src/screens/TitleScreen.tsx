@@ -1,5 +1,5 @@
 import React from 'react';
-import { Music, Play, Volume2 } from 'lucide-react';
+import { Lock, Music, Play, Volume2 } from 'lucide-react';
 import { ANIMALS, ASSETS, ThemeId, THEMES } from '../game/catalog';
 import { BrandEmblemSvg } from '../components/StorybookArt';
 
@@ -7,6 +7,7 @@ interface TitleScreenProps {
   theme: ThemeId;
   musicEnabled: boolean;
   onToggleMusic: () => void;
+  onOpenGrownUps: () => void;
   onStart: () => void;
   onSayHello: () => void;
 }
@@ -15,12 +16,13 @@ export function TitleScreen({
   theme,
   musicEnabled,
   onToggleMusic,
+  onOpenGrownUps,
   onStart,
   onSayHello,
 }: TitleScreenProps) {
   const activeTheme = THEMES[theme];
   return (
-    <main className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-between px-4 py-8 sm:py-10">
+    <main className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-between px-4 py-5 sm:py-7">
       {/* Full-bleed sunny storybook meadow backdrop */}
       <img
         src={ASSETS.meadowBg}
@@ -38,27 +40,40 @@ export function TitleScreen({
         aria-hidden="true"
       />
 
-      {/* Subtle corner calm music toggle */}
-      <button
-        type="button"
-        onClick={onToggleMusic}
-        aria-label={musicEnabled ? 'Turn calm music off' : 'Turn calm music on'}
-        title={musicEnabled ? 'Calm Music On' : 'Calm Music Off'}
-        data-testid="title-toggle-music"
-        className={`toy-btn absolute top-4 right-4 sm:top-5 sm:right-6 z-20 flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl border-2 font-display font-bold text-sm cursor-pointer ${
-          musicEnabled
-            ? 'bg-[#FEF9C3]/95 text-[#92400E] border-[#FDE047] shadow-[0_4px_0_#EAB308]'
-            : 'bg-[#FFFDF8]/90 text-[#786A5A] border-[#DED3C3] shadow-[0_4px_0_#C6B9A6]'
-        }`}
-      >
-        <Music className="w-5 h-5" strokeWidth={2.5} />
-        <span className="hidden sm:inline">
-          {musicEnabled ? 'Music On' : 'Music Off'}
-        </span>
-      </button>
+      {/* Top corner parent corner & calm music controls */}
+      <div className="relative z-20 w-full max-w-6xl mx-auto flex items-center justify-end gap-2 sm:gap-2.5">
+        <button
+          type="button"
+          onClick={onOpenGrownUps}
+          aria-label="Open Grown-Up Corner"
+          data-testid="home-grownups-btn"
+          className="toy-btn flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#EEF2FF]/95 text-[#3730A3] font-display font-bold text-sm border-2 border-[#C7D2FE] shadow-[0_4px_0_#818CF8] cursor-pointer whitespace-nowrap"
+        >
+          <Lock className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.5} />
+          <span>Grown-Ups</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleMusic}
+          aria-label={musicEnabled ? 'Turn calm music off' : 'Turn calm music on'}
+          title={musicEnabled ? 'Calm Music On' : 'Calm Music Off'}
+          data-testid="title-toggle-music"
+          className={`toy-btn flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl border-2 font-display font-bold text-sm cursor-pointer ${
+            musicEnabled
+              ? 'bg-[#FEF9C3]/95 text-[#92400E] border-[#FDE047] shadow-[0_4px_0_#EAB308]'
+              : 'bg-[#FFFDF8]/90 text-[#786A5A] border-[#DED3C3] shadow-[0_4px_0_#C6B9A6]'
+          }`}
+        >
+          <Music className="w-5 h-5" strokeWidth={2.5} />
+          <span className="hidden sm:inline">
+            {musicEnabled ? 'Music On' : 'Music Off'}
+          </span>
+        </button>
+      </div>
 
       {/* Top Center Storybook Title Lockup */}
-      <div className="relative z-10 flex flex-col items-center text-center mt-2 sm:mt-4 max-w-3xl">
+      <div className="relative z-10 flex flex-col items-center text-center mt-2 sm:mt-3 max-w-3xl">
         <div className="flex items-center justify-center gap-3 mb-3 anim-pop-in">
           <BrandEmblemSvg className="w-14 h-14 sm:w-16 sm:h-16 drop-shadow-md" />
         </div>

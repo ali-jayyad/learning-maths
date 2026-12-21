@@ -103,7 +103,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
     );
   }
 
-  // Fallback inside Settings card so parents on browsers without beforeinstallprompt still get clear guidance
+  // Fallback inside Grown-Up Corner card so parents on browsers without beforeinstallprompt still get clear guidance
   if (variant === 'card') {
     return (
       <div className={className}>
@@ -111,14 +111,14 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
           type="button"
           onClick={() => setShowDesktopTip((v) => !v)}
           data-testid="pwa-install-guide-btn"
-          className="toy-btn flex items-center justify-center gap-2 px-4 py-2 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs border-2 border-[#7DD3FC] cursor-pointer"
+          className="toy-btn flex items-center justify-center gap-2 px-4 py-2 rounded-2xl bg-[#0284C7] text-white font-display font-bold text-xs border-2 border-[#BAE6FD] shadow-[0_3px_0_#0369A1] cursor-pointer whitespace-nowrap"
         >
-          <Download className="w-4 h-4" strokeWidth={2.5} />
-          <span>How to Install</span>
+          <Download className="w-4 h-4" strokeWidth={2.6} />
+          <span>Install App</span>
         </button>
         {showDesktopTip && (
-          <p className="mt-2 text-xs font-bold text-[#6B5038] leading-snug">
-            Open your browser&apos;s menu or address bar icon and pick{' '}
+          <p className="mt-2 text-xs font-bold text-[#6B5038] leading-snug max-w-[260px]">
+            Open your browser&apos;s address bar install icon or menu and pick{' '}
             <span className="text-[#0369A1]">Install Sunny Paws Math</span> /{' '}
             <span className="text-[#0369A1]">Add to Home Screen</span>.
           </p>

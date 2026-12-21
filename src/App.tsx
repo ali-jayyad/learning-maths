@@ -334,7 +334,6 @@ export default function App() {
           profiles={store.profiles}
           activeProfileId={store.activeProfileId}
           onSelectProfile={handleSelectProfile}
-          onManageInGrownUps={() => setShowGrownUps(true)}
           onClose={() => setShowProfiles(false)}
         />
       )}
@@ -364,6 +363,7 @@ export default function App() {
           theme={progress.theme}
           musicEnabled={progress.musicEnabled}
           onToggleMusic={handleToggleMusic}
+          onOpenGrownUps={() => setShowGrownUps(true)}
           onStart={() => {
             unlockMusic();
             navigate('hub');
@@ -388,7 +388,6 @@ export default function App() {
             onHome={() => navigate('title')}
             onOpenStickers={() => navigate('stickers')}
             onOpenProfiles={() => setShowProfiles(true)}
-            onOpenGrownUps={() => setShowGrownUps(true)}
             onToggleVoice={handleToggleVoice}
             onToggleSound={handleToggleSound}
             onToggleMusic={handleToggleMusic}

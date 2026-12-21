@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Lock, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { ANIMALS, THEMES } from '../game/catalog';
 import { KidProfile } from '../game/profiles';
 import { StarIcon } from './StorybookArt';
@@ -8,7 +8,6 @@ interface ProfileSwitcherModalProps {
   profiles: KidProfile[];
   activeProfileId: string;
   onSelectProfile: (profileId: string) => void;
-  onManageInGrownUps: () => void;
   onClose: () => void;
 }
 
@@ -16,7 +15,6 @@ export function ProfileSwitcherModal({
   profiles,
   activeProfileId,
   onSelectProfile,
-  onManageInGrownUps,
   onClose,
 }: ProfileSwitcherModalProps) {
   return (
@@ -104,17 +102,9 @@ export function ProfileSwitcherModal({
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            onClose();
-            onManageInGrownUps();
-          }}
-          className="toy-btn w-full flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#EEF2FF] text-[#3730A3] font-display font-bold text-sm border-2 border-[#C7D2FE] cursor-pointer"
-        >
-          <Lock className="w-4 h-4" />
-          <span>Add or Edit Kids in Grown-Ups</span>
-        </button>
+        <p className="text-center text-xs font-bold text-[#785A3A]">
+          Grown-ups can add or edit kid profiles from the Home screen.
+        </p>
       </div>
     </div>
   );

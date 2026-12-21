@@ -2,11 +2,14 @@ import React, { useState } from 'react';
 import {
   Award,
   Bell,
+  CheckCircle2,
+  Download,
   HardDrive,
   Lock,
   Music,
   Play,
   Plus,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Trash2,
@@ -29,9 +32,11 @@ import {
 } from '../game/catalog';
 import { generateParentGate, PlayerProgress } from '../game/mathLogic';
 import { KidProfile, MAX_PROFILES } from '../game/profiles';
+import { useOfflineDownloads } from '../hooks/useOfflineDownloads';
 import { StarIcon } from './StorybookArt';
 import { ThemeToggle } from './ThemeToggle';
 import { OfflineSettingsPanel } from './OfflineSettingsPanel';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface GrownUpModalProps {
   profiles: KidProfile[];
@@ -95,6 +100,7 @@ export function GrownUpModal({
   const [editAvatar, setEditAvatar] = useState<AnimalId>('pip');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'offline'>('overview');
+  const offline = useOfflineDownloads();
 
   const totalSolved = ALL_ACTIVITIES.reduce(
     (sum, id) => sum + (progress.completedByActivity[id] ?? 0),
@@ -213,16 +219,16 @@ export function GrownUpModal({
                 }`}
               >
                 <HardDrive className="w-4 h-4 shrink-0" />
-                <span>Offline &amp; Voices</span>
+                <span>Download &amp; Install</span>
               </button>
             </div>
 
             {activeTab === 'offline' ? (
-              <OfflineSettingsPanel />
+              <OfflineSettingsPanel offline={offline} />
             ) : (
               <>
             {/* Summary Metrics */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
               <div className="rounded-2xl bg-[#FEF3C7] border-2 border-[#FCD34D] p-3 text-center">
                 <div className="flex items-center justify-center gap-1 font-display font-bold text-2xl text-[#92400E] tabular-nums">
                   <StarIcon className="w-5 h-5" />
@@ -249,6 +255,72 @@ export function GrownUpModal({
                 </div>
                 <div className="text-xs font-bold text-[#166534]">Badges</div>
               </div>
+            </div>
+
+            {/* Download & Install Quick Card */}
+            <div
+              data-testid="grownup-download-install-card"
+              className="mb-6 rounded-3xl bg-[#F0F9FF] border-2 border-[#BAE6FD] p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-2">
+                  <Download className="w-5 h-5 text-[#0284C7]" strokeWidth={2.5} />
+                  <h3 className="font-display font-bold text-base sm:text-lg text-[#0C4A6E]">
+                    Download &amp; Install App
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('offline')}
+                  className="text-xs font-display font-bold text-[#0369A1] underline underline-offset-2 cursor-pointer"
+                >
+                  Details &amp; Voices
+                </button>
+              </div>
+              <p className="text-xs font-bold text-[#0369A1] mb-3">
+                Install on your home screen or download all scenes &amp; voices for offline play (
+                {offline.snapshot
+                  ? `${offline.snapshot.totalCachedFiles}/${offline.snapshot.totalFiles} files saved`
+                  : 'checking saved files...'}
+                ).
+              </p>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <PWAInstallButton variant="card" />
+                <button
+                  type="button"
+                  onClick={() => void offline.handleDownloadAll()}
+                  disabled={offline.downloading || !offline.isOnline}
+                  data-testid="overview-download-offline-btn"
+                  className="toy-btn flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-[#10B981] text-white font-display font-bold text-xs border-2 border-[#A7F3D0] shadow-[0_3px_0_#047857] disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                >
+                  {offline.downloading ? (
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <HardDrive className="w-4 h-4" strokeWidth={2.5} />
+                  )}
+                  <span>
+                    {offline.downloading
+                      ? 'Downloading...'
+                      : offline.snapshot &&
+                          offline.snapshot.totalFiles > 0 &&
+                          offline.snapshot.totalCachedFiles >= offline.snapshot.totalFiles
+                        ? 'Offline Pack Ready'
+                        : 'Download for Offline'}
+                  </span>
+                </button>
+              </div>
+              {offline.downloadProgress && (
+                <p className="mt-2 text-xs font-bold text-[#0369A1]">
+                  Saving {offline.downloadProgress.done}/{offline.downloadProgress.total}:{' '}
+                  {offline.downloadProgress.label}
+                </p>
+              )}
+              {offline.feedback && (
+                <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-[#15803D]">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{offline.feedback}</span>
+                </p>
+              )}
             </div>
 
             {/* Kids Profiles Section */}
