@@ -1,0 +1,462 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildAnswerChoices,
+  createInitialProgress,
+  generateAdditionRound,
+  generateCompareRound,
+  generateCountingRound,
+  generateFingerQuizRound,
+  generateOrderRound,
+  generateParentGate,
+  generatePatternRound,
+  generateShapeRound,
+  generateSubtractionRound,
+  movePlacedSticker,
+  nextStickerToUnlock,
+  numberWord,
+  parseStoredProgress,
+  recordCorrectAnswer,
+  recordGentleRetry,
+  toggleStickerPlacement,
+} from './mathLogic';
+import {
+  ACTIVITY_VOICE_GUIDE_IDS,
+  FEEDBACK_CLIP_POOLS,
+  findPresavedVoiceClip,
+  getVoiceClipById,
+  pickFeedbackClip,
+  VOICE_CLIPS,
+} from './voiceClips';
+
+function seededRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (1664525 * state + 1013904223) >>> 0;
+    return state / 0x100000000;
+  };
+}
+
+test('buildAnswerChoices always includes exact answer and unique values within bounds', () => {
+  const rng = seededRng(42);
+  for (let i = 0; i < 40; i++) {
+    const answer = i % 10;
+    const choices = buildAnswerChoices(answer, 0, 10, 3, rng);
+    assert.equal(choices.length, 3);
+    assert.equal(new Set(choices).size, 3);
+    assert.ok(choices.includes(answer));
+    assert.ok(choices.every((c) => c >= 0 && c <= 10));
+  }
+});
+
+test('generateCountingRound stays inside target bounds and provides extra pool items', () => {
+  const rng = seededRng(11);
+  for (let i = 0; i < 30; i++) {
+    const easy = generateCountingRound('easy', undefined, rng);
+    assert.ok(easy.target >= 1 && easy.target <= 6);
+    assert.ok(easy.poolCount >= easy.target);
+    assert.ok(easy.poolCount <= 10);
+
+    const medium = generateCountingRound('medium', easy.target, rng);
+    assert.ok(medium.target >= 1 && medium.target <= 10);
+    assert.ok(medium.poolCount >= medium.target);
+  }
+});
+
+test('generateAdditionRound produces valid sums and matching choices', () => {
+  const rng = seededRng(7);
+  for (let i = 0; i < 30; i++) {
+    const easy = generateAdditionRound('easy', undefined, rng);
+    assert.equal(easy.a + easy.b, easy.answer);
+    assert.ok(easy.answer <= 6);
+    assert.ok(easy.choices.includes(easy.answer));
+
+    const medium = generateAdditionRound('medium', `${easy.a}+${easy.b}`, rng);
+    assert.equal(medium.a + medium.b, medium.answer);
+    assert.ok(medium.answer <= 10);
+    assert.ok(medium.choices.includes(medium.answer));
+  }
+});
+
+test('generateSubtractionRound never produces negative answers', () => {
+  const rng = seededRng(99);
+  for (let i = 0; i < 30; i++) {
+    const round = generateSubtractionRound('medium', undefined, rng);
+    assert.equal(round.a - round.b, round.answer);
+    assert.ok(round.answer >= 1);
+    assert.ok(round.b < round.a);
+    assert.ok(round.choices.includes(round.answer));
+  }
+});
+
+test('generateFingerQuizRound targets 1..10 with answer in choices', () => {
+  const rng = seededRng(123);
+  const round = generateFingerQuizRound(5, rng);
+  assert.ok(round.target >= 1 && round.target <= 10);
+  assert.equal(round.choices.length, 3);
+  assert.ok(round.choices.includes(round.target));
+});
+
+test('generateCompareRound never produces ties and picks accurate answerSide', () => {
+  const rng = seededRng(21);
+  for (let i = 0; i < 30; i++) {
+    const round = generateCompareRound(i % 2 === 0 ? 'easy' : 'medium', undefined, rng);
+    assert.notEqual(round.leftCount, round.rightCount);
+    const expected =
+      round.mode === 'more'
+        ? round.leftCount > round.rightCount
+          ? 'left'
+          : 'right'
+        : round.leftCount < round.rightCount
+          ? 'left'
+          : 'right';
+    assert.equal(round.answerSide, expected);
+    assert.ok(round.hint.length > 0);
+  }
+});
+
+test('generatePatternRound produces unique choices including exact next item', () => {
+  const rng = seededRng(33);
+  for (let i = 0; i < 20; i++) {
+    const r = generatePatternRound(i % 2 === 0 ? 'easy' : 'medium', undefined, rng);
+    assert.equal(r.sequence.length, 5);
+    assert.equal(r.choices.length, 3);
+    assert.equal(new Set(r.choices).size, 3);
+    assert.ok(r.choices.includes(r.answer));
+  }
+});
+
+test('generateShapeRound produces distinct shape choices including target', () => {
+  const rng = seededRng(55);
+  for (let i = 0; i < 20; i++) {
+    const easy = generateShapeRound('easy', undefined, rng);
+    assert.equal(easy.choices.length, 3);
+    assert.ok(easy.choices.includes(easy.target));
+    const med = generateShapeRound('medium', easy.target, rng);
+    assert.equal(med.choices.length, 4);
+    assert.ok(med.choices.includes(med.target));
+  }
+});
+
+test('generateOrderRound returns sorted targets and shuffled unique stones', () => {
+  const rng = seededRng(77);
+  for (let i = 0; i < 25; i++) {
+    const r = generateOrderRound(i % 2 === 0 ? 'easy' : 'medium', undefined, rng);
+    assert.equal(r.numbers.length, r.shuffled.length);
+    for (let k = 1; k < r.numbers.length; k++) {
+      assert.ok(r.numbers[k] > r.numbers[k - 1]);
+    }
+    assert.deepEqual([...r.shuffled].sort((a, b) => a - b), r.numbers);
+  }
+});
+
+test('generateParentGate produces solvable addition challenge with answer in choices', () => {
+  const rng = seededRng(88);
+  const gate = generateParentGate(rng);
+  assert.equal(gate.a + gate.b, gate.answer);
+  assert.ok(gate.choices.includes(gate.answer));
+  assert.equal(new Set(gate.choices).size, 4);
+});
+
+test('reward progression unlocks stickers and badges on thresholds', () => {
+  let state = createInitialProgress();
+  assert.deepEqual(state.unlockedStickerIds, ['st-apple']);
+
+  const r1 = recordCorrectAnswer(state, 'counting', 1);
+  state = r1.progress;
+  assert.equal(state.stars, 1);
+  assert.ok(r1.newStickerIds.includes('st-sun'));
+
+  const r2 = recordCorrectAnswer(state, 'counting', 1);
+  const r3 = recordCorrectAnswer(r2.progress, 'counting', 1);
+  state = r3.progress;
+  assert.equal(state.stars, 3);
+  assert.equal(state.completedByActivity.counting, 3);
+  assert.ok(r3.newBadgeIds.includes('bd-counter'));
+  assert.ok(r3.newStickerIds.includes('st-carrot'));
+
+  state = recordGentleRetry(state);
+  assert.equal(state.currentStreak, 0);
+  assert.equal(state.bestStreak, 3);
+});
+
+test('nextStickerToUnlock returns upcoming sticker based on stars', () => {
+  const nextAt0 = nextStickerToUnlock(0);
+  assert.equal(nextAt0?.id, 'st-sun');
+  assert.equal(nextStickerToUnlock(100), null);
+});
+
+test('sticker placement toggles and clamps coordinates', () => {
+  let state = createInitialProgress();
+  state = toggleStickerPlacement(state, 'st-sun'); // locked, should ignore
+  assert.equal(state.placedStickers.length, 1);
+
+  state = movePlacedSticker(state, 'st-apple', -20, 250);
+  assert.equal(state.placedStickers[0].x, 8);
+  assert.equal(state.placedStickers[0].y, 86);
+
+  state = toggleStickerPlacement(state, 'st-apple');
+  assert.equal(state.placedStickers.length, 0);
+});
+
+test('parseStoredProgress handles invalid JSON safely and migrates old saves cleanly', () => {
+  const bad = parseStoredProgress('{broken');
+  assert.equal(bad.stars, 0);
+  assert.ok(bad.unlockedStickerIds.includes('st-apple'));
+
+  const valid = parseStoredProgress(
+    JSON.stringify({
+      stars: 10,
+      bestStreak: 5,
+      completedByActivity: { counting: 3, fingers: 2, addition: 1, subtraction: 0 },
+      voiceEnabled: false,
+      soundEnabled: true,
+    })
+  );
+  assert.equal(valid.stars, 10);
+  assert.equal(valid.voiceEnabled, false);
+  assert.equal(valid.musicEnabled, true);
+  assert.equal(valid.voiceStyle, 'sunny');
+  assert.equal(valid.completedByActivity.compare, 0);
+  assert.equal(valid.completedByActivity.patterns, 0);
+  assert.equal(valid.completedByActivity.shapes, 0);
+  assert.equal(valid.completedByActivity.order, 0);
+  assert.ok(valid.unlockedBadgeIds.includes('bd-counter'));
+  assert.ok(valid.unlockedBadgeIds.includes('bd-star10'));
+  assert.ok(valid.unlockedBadgeIds.includes('bd-streak'));
+  assert.equal(numberWord(7), 'seven');
+
+  const withAudioPrefs = parseStoredProgress(
+    JSON.stringify({
+      stars: 2,
+      musicEnabled: false,
+      voiceStyle: 'playful',
+    })
+  );
+  assert.equal(withAudioPrefs.musicEnabled, false);
+  assert.equal(withAudioPrefs.voiceStyle, 'playful');
+});
+
+import {
+  formatClockDigital,
+  formatClockSpeech,
+  generateClockRound,
+  generateTracingRound,
+} from './mathLogic';
+import {
+  computeTraceCoverage,
+  flattenStrokePoints,
+  NUMBER_TRACE_PATHS,
+} from './tracingPaths';
+import {
+  addKidProfile,
+  deleteKidProfile,
+  getActiveProfile,
+  parseProfilesStore,
+  switchKidProfile,
+  updateKidProfileMeta,
+} from './profiles';
+
+test('adaptive leveling auto-upgrades after 3 clean wins and steps down softly after 2 retries', () => {
+  let s = createInitialProgress();
+  assert.equal(s.activityDifficulty.addition, 'easy');
+
+  const r1 = recordCorrectAnswer(s, 'addition', 1);
+  const r2 = recordCorrectAnswer(r1.progress, 'addition', 1);
+  assert.equal(r2.leveledUp, false);
+  assert.equal(r2.newDifficulty, 'easy');
+
+  const r3 = recordCorrectAnswer(r2.progress, 'addition', 1);
+  assert.equal(r3.leveledUp, true);
+  assert.equal(r3.newDifficulty, 'medium');
+  assert.equal(r3.progress.activityDifficulty.addition, 'medium');
+
+  const fail1 = recordGentleRetry(r3.progress, 'addition');
+  assert.equal(fail1.activityDifficulty.addition, 'medium');
+  const fail2 = recordGentleRetry(fail1, 'addition');
+  assert.equal(fail2.activityDifficulty.addition, 'easy');
+});
+
+test('clock helpers format speech/digital labels and generate valid distinct choices', () => {
+  assert.equal(formatClockDigital(3, 0), '3:00');
+  assert.equal(formatClockSpeech(3, 0), "3 o'clock");
+  assert.equal(formatClockSpeech(6, 30), 'half past 6');
+  assert.equal(formatClockSpeech(2, 15), 'quarter past 2');
+  assert.equal(formatClockSpeech(4, 45), 'quarter to 5');
+
+  const rng = seededRng(101);
+  for (let i = 0; i < 20; i++) {
+    const easy = generateClockRound('easy', undefined, rng);
+    assert.equal(easy.minute, 0);
+    assert.equal(easy.choices.length, 3);
+    assert.ok(easy.choices.some((c) => c.hour === easy.hour && c.minute === easy.minute));
+
+    const med = generateClockRound('medium', `${easy.hour}:${easy.minute}`, rng);
+    assert.equal(med.choices.length, 3);
+    assert.equal(new Set(med.choices.map((c) => c.label)).size, 3);
+    assert.ok(med.choices.some((c) => c.hour === med.hour && c.minute === med.minute));
+  }
+});
+
+test('number tracing paths exist for 1..10 and compute accurate coverage', () => {
+  for (let d = 1; d <= 10; d++) {
+    const def = NUMBER_TRACE_PATHS[d];
+    assert.ok(def, `missing trace path for ${d}`);
+    const pts = flattenStrokePoints(def);
+    assert.ok(pts.length >= 10);
+    assert.equal(computeTraceCoverage(pts, []), 0);
+    assert.equal(computeTraceCoverage(pts, pts), 1);
+  }
+  const rng = seededRng(202);
+  const easyRound = generateTracingRound('easy', undefined, rng);
+  assert.ok(easyRound.target >= 1 && easyRound.target <= 5);
+  const medRound = generateTracingRound('medium', easyRound.target, rng);
+  assert.ok(medRound.target >= 1 && medRound.target <= 10);
+});
+
+test('multi-child profiles support migration, adding, switching, renaming, and safe deletion', () => {
+  const migrated = parseProfilesStore(
+    null,
+    JSON.stringify({ stars: 8, voiceEnabled: true, soundEnabled: true })
+  );
+  assert.equal(migrated.profiles.length, 1);
+  assert.equal(getActiveProfile(migrated).progress.stars, 8);
+
+  const added = addKidProfile(migrated, 'Maya', 'milo');
+  assert.ok(added.created);
+  assert.equal(added.store.profiles.length, 2);
+  assert.equal(getActiveProfile(added.store).name, 'Maya');
+  assert.equal(getActiveProfile(added.store).progress.stars, 0);
+
+  const switched = switchKidProfile(added.store, migrated.profiles[0].id);
+  assert.equal(getActiveProfile(switched).progress.stars, 8);
+
+  const renamed = updateKidProfileMeta(switched, added.created!.id, 'Maya Rose', 'oliver');
+  assert.equal(renamed.profiles[1].name, 'Maya Rose');
+  assert.equal(renamed.profiles[1].avatar, 'oliver');
+
+  const deleted = deleteKidProfile(renamed, added.created!.id);
+  assert.equal(deleted.profiles.length, 1);
+  // Never delete the last profile
+  const kept = deleteKidProfile(deleted, deleted.profiles[0].id);
+  assert.equal(kept.profiles.length, 1);
+});
+
+test('voiceClips covers all 10 game guides, feedback pools, samples, and voiceEnabled defaults true', () => {
+  const initial = createInitialProgress();
+  assert.equal(initial.voiceEnabled, true);
+
+  // All 10 activities have a valid how-to-play voice guide clip
+  const guideIds = Object.values(ACTIVITY_VOICE_GUIDE_IDS);
+  assert.equal(guideIds.length, 10);
+  for (const id of guideIds) {
+    const clip = getVoiceClipById(id);
+    assert.ok(clip, `missing guide clip ${id}`);
+    assert.equal(clip.file, `/audio/voices/${id}.mp3`);
+  }
+
+  // All feedback pools resolve to real entries and avoid immediate repeats
+  for (const kind of Object.keys(FEEDBACK_CLIP_POOLS) as Array<keyof typeof FEEDBACK_CLIP_POOLS>) {
+    const first = pickFeedbackClip(kind);
+    const second = pickFeedbackClip(kind);
+    assert.ok(first.text.length > 0);
+    if (FEEDBACK_CLIP_POOLS[kind].length > 1) {
+      assert.notEqual(first.id, second.id);
+    }
+  }
+
+  // Exact lookup matches voice presets and ignores punctuation/case
+  const sunny = findPresavedVoiceClip('yay hi friend ready to count and smile together', 'sunny');
+  assert.equal(sunny?.id, 'sample_sunny');
+  const playful = findPresavedVoiceClip('Woohoo! Let us hop, count, and earn shiny stars!', 'playful');
+  assert.equal(playful?.id, 'sample_playful');
+  assert.equal(new Set(VOICE_CLIPS.map((c) => c.id)).size, VOICE_CLIPS.length);
+});
+
+test('theme defaults to boy, migrates safely, and persists separately per kid profile', () => {
+  const initial = createInitialProgress();
+  assert.equal(initial.theme, 'boy');
+
+  const migratedInvalid = parseStoredProgress(JSON.stringify({ theme: 'neon' }));
+  assert.equal(migratedInvalid.theme, 'boy');
+
+  const migratedGirl = parseStoredProgress(JSON.stringify({ theme: 'girl' }));
+  assert.equal(migratedGirl.theme, 'girl');
+
+  const store = parseProfilesStore(null, JSON.stringify({ stars: 2, theme: 'boy' }));
+  assert.equal(getActiveProfile(store).progress.theme, 'boy');
+
+  const withSister = addKidProfile(store, 'Lina', 'pip', 'girl');
+  assert.ok(withSister.created);
+  assert.equal(getActiveProfile(withSister.store).progress.theme, 'girl');
+
+  const backToFirst = switchKidProfile(withSister.store, store.profiles[0].id);
+  assert.equal(getActiveProfile(backToFirst).progress.theme, 'boy');
+
+  const roundTrip = parseProfilesStore(JSON.stringify(backToFirst), null);
+  assert.equal(roundTrip.profiles[0].progress.theme, 'boy');
+  assert.equal(roundTrip.profiles[1].progress.theme, 'girl');
+});
+
+import {
+  buildVoiceSyncSummary,
+  computeNextQuotaCheckDelayMs,
+  formatNextCheckLabel,
+  getPrioritizedMissingClips,
+  msUntilNextQuotaReset,
+} from './voiceSyncLogic';
+
+test('voiceSyncLogic prioritizes core feedback/guides, computes quota reset waits, and detects completion', () => {
+  const missing = getPrioritizedMissingClips(['num_0', 'num_1', 'num_2', 'num_3', 'sample_sunny']);
+  assert.ok(!missing.some((c) => c.id === 'num_0'));
+  assert.ok(!missing.some((c) => c.id === 'sample_sunny'));
+  assert.equal(missing[0].id, 'praise_1');
+  assert.ok(
+    missing.findIndex((c) => c.id === 'guide_counting') <
+      missing.findIndex((c) => c.id === 'sample_playful')
+  );
+
+  const resetWait = msUntilNextQuotaReset(Date.parse('2026-12-21T07:50:00Z')); // 23:50 PST
+  assert.ok(resetWait > 60_000 && resetWait <= 24 * 60 * 60 * 1000 + 180_000);
+
+  const dailyDelay = computeNextQuotaCheckDelayMs({ isDailyLimit: true });
+  assert.ok(dailyDelay >= 30_000 && dailyDelay <= 30 * 60 * 1000);
+
+  const headerDelay = computeNextQuotaCheckDelayMs({ retryAfterSec: 120, isDailyLimit: false });
+  assert.equal(headerDelay, 120_000);
+
+  const tinyHeaderDelay = computeNextQuotaCheckDelayMs({ retryAfterSec: 3, isDailyLimit: false });
+  assert.equal(tinyHeaderDelay, 30_000);
+
+  const now = 1_000_000;
+  assert.equal(formatNextCheckLabel(now + 10_000, now), 'in a few seconds');
+  assert.equal(formatNextCheckLabel(now + 180_000, now), 'in 3 min');
+
+  const allIds = VOICE_CLIPS.map((c) => c.id);
+  const doneState = buildVoiceSyncSummary(allIds, {
+    status: 'waiting_quota',
+    nextCheckAt: now + 60_000,
+    lastError: 'Old limit',
+  });
+  assert.equal(doneState.status, 'complete');
+  assert.equal(doneState.savedCount, VOICE_CLIPS.length);
+  assert.equal(doneState.nextCheckAt, null);
+  assert.equal(doneState.lastError, null);
+});
+
+import { resolveAppUrl } from '../utils/assetUrl';
+import { buildOfflineFileList, formatBytes } from '../utils/offlineManager';
+
+test('offlineManager builds complete artwork, icon, and hosted voice file list and formats bytes', () => {
+  const list = buildOfflineFileList(['num_0', 'num_1', 'unknown_fake_id']);
+  assert.equal(list.filter((e) => e.category === 'artwork').length, 6);
+  assert.equal(list.filter((e) => e.category === 'icon').length, 5);
+  assert.equal(list.filter((e) => e.category === 'voice').length, 2);
+  assert.ok(list.every((e) => e.url.length > 0));
+  assert.equal(resolveAppUrl('/audio/voices/num_0.mp3').endsWith('audio/voices/num_0.mp3'), true);
+  assert.equal(formatBytes(0), '0 KB');
+  assert.equal(formatBytes(1536), '2 KB');
+  assert.equal(formatBytes(2 * 1024 * 1024), '2.0 MB');
+});
+
+

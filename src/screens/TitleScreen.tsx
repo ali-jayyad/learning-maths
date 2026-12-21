@@ -1,0 +1,170 @@
+import React from 'react';
+import { Music, Play, Volume2 } from 'lucide-react';
+import { ANIMALS, ASSETS, ThemeId, THEMES } from '../game/catalog';
+import { BrandEmblemSvg } from '../components/StorybookArt';
+import { ThemeToggle } from '../components/ThemeToggle';
+
+interface TitleScreenProps {
+  theme: ThemeId;
+  onChangeTheme: (theme: ThemeId) => void;
+  musicEnabled: boolean;
+  onToggleMusic: () => void;
+  onStart: () => void;
+  onSayHello: () => void;
+}
+
+export function TitleScreen({
+  theme,
+  onChangeTheme,
+  musicEnabled,
+  onToggleMusic,
+  onStart,
+  onSayHello,
+}: TitleScreenProps) {
+  const activeTheme = THEMES[theme];
+  return (
+    <main className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-between px-4 py-8 sm:py-10">
+      {/* Full-bleed sunny storybook meadow backdrop */}
+      <img
+        src={ASSETS.meadowBg}
+        alt="Sunny storybook meadow with daisies and fluffy clouds"
+        referrerPolicy="no-referrer"
+        className="absolute inset-0 w-full h-full object-cover object-bottom"
+      />
+      {/* Gentle themed top sunlit veil so emblem reads crisply */}
+      <div
+        className="absolute inset-0 pointer-events-none transition-colors duration-300"
+        style={{
+          backgroundImage:
+            'linear-gradient(180deg, var(--theme-title-veil) 0%, transparent 55%, rgba(45,80,22,0.16) 100%)',
+        }}
+        aria-hidden="true"
+      />
+
+      {/* Corner Boy / Girl theme switcher */}
+      <div className="absolute top-4 left-4 sm:top-5 sm:left-6 z-20">
+        <ThemeToggle
+          theme={theme}
+          onChange={onChangeTheme}
+          size="sm"
+          testIdPrefix="title-theme"
+        />
+      </div>
+
+      {/* Subtle corner calm music toggle */}
+      <button
+        type="button"
+        onClick={onToggleMusic}
+        aria-label={musicEnabled ? 'Turn calm music off' : 'Turn calm music on'}
+        title={musicEnabled ? 'Calm Music On' : 'Calm Music Off'}
+        data-testid="title-toggle-music"
+        className={`toy-btn absolute top-4 right-4 sm:top-5 sm:right-6 z-20 flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl border-2 font-display font-bold text-sm cursor-pointer ${
+          musicEnabled
+            ? 'bg-[#FEF9C3]/95 text-[#92400E] border-[#FDE047] shadow-[0_4px_0_#EAB308]'
+            : 'bg-[#FFFDF8]/90 text-[#786A5A] border-[#DED3C3] shadow-[0_4px_0_#C6B9A6]'
+        }`}
+      >
+        <Music className="w-5 h-5" strokeWidth={2.5} />
+        <span className="hidden sm:inline">
+          {musicEnabled ? 'Music On' : 'Music Off'}
+        </span>
+      </button>
+
+      {/* Top Center Storybook Title Lockup */}
+      <div className="relative z-10 flex flex-col items-center text-center mt-2 sm:mt-4 max-w-3xl">
+        <div className="flex items-center justify-center gap-3 mb-3 anim-pop-in">
+          <BrandEmblemSvg className="w-14 h-14 sm:w-16 sm:h-16 drop-shadow-md" />
+        </div>
+        <h1
+          className="font-display font-bold leading-[1.02] tracking-tight anim-pop-in transition-colors duration-300"
+          style={{
+            color: 'var(--theme-ink)',
+            fontSize: 'clamp(2.75rem, 6.2vw, 5.2rem)',
+            textShadow:
+              '0 4px 0 #FFFFFF, 0 0 24px rgba(255,253,245,0.9), 0 8px 20px rgba(74,48,24,0.16)',
+            textWrap: 'balance',
+          }}
+        >
+          Sunny Paws Math
+        </h1>
+        <p
+          className="mt-3 font-body font-extrabold text-lg sm:text-2xl max-w-xl transition-colors duration-300"
+          style={{
+            color: 'var(--theme-ink)',
+            textShadow: '0 2px 0 rgba(255,255,255,0.92)',
+          }}
+        >
+          Count, play, and smile with animal friends
+        </p>
+
+        {/* Primary Play CTA + Voice hello */}
+        <div className="mt-7 sm:mt-8 flex flex-wrap items-center justify-center gap-4">
+          <button
+            type="button"
+            data-start="true"
+            onClick={onStart}
+            style={{
+              backgroundColor: activeTheme.accentHex,
+              boxShadow: `0 8px 0 ${activeTheme.accentDarkHex}, 0 14px 26px ${activeTheme.accentDarkHex}55`,
+            }}
+            className="toy-btn flex items-center gap-3 px-10 py-5 rounded-3xl text-white font-display font-bold text-2xl sm:text-3xl border-4 border-[#FFFDF8] cursor-pointer whitespace-nowrap"
+          >
+            <Play className="w-8 h-8 fill-white" strokeWidth={2.5} />
+            <span>Let&apos;s Play!</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onSayHello}
+            aria-label="Say hello with voice"
+            style={{
+              backgroundColor: activeTheme.secondaryHex,
+              boxShadow: `0 6px 0 ${activeTheme.inkHex}55, 0 12px 20px ${activeTheme.secondaryHex}44`,
+            }}
+            className="toy-btn flex items-center justify-center w-16 h-16 rounded-full text-white border-4 border-[#FFFFFF] cursor-pointer"
+          >
+            <Volume2 className="w-7 h-7" strokeWidth={2.8} />
+          </button>
+        </div>
+      </div>
+
+      {/* Cheerful waving animal crew resting on the meadow */}
+      <div className="relative z-10 w-full max-w-5xl mt-10 sm:mt-8 flex items-end justify-center gap-3 sm:gap-7 px-2">
+        {[
+          { char: ANIMALS.pip, cls: 'anim-float-slow', tilt: '-rotate-3' },
+          { char: ANIMALS.barnaby, cls: 'anim-float-alt', tilt: 'rotate-2' },
+          { char: ANIMALS.milo, cls: 'anim-float-slow', tilt: '-rotate-2' },
+          { char: ANIMALS.oliver, cls: 'anim-float-alt', tilt: 'rotate-3' },
+        ].map(({ char, cls, tilt }) => (
+          <button
+            key={char.id}
+            type="button"
+            onClick={onStart}
+            aria-label={`Play with ${char.name}`}
+            className={`group flex flex-col items-center cursor-pointer transition-transform hover:scale-105 ${cls}`}
+          >
+            <div
+              className={`sticker-frame rounded-full overflow-hidden w-20 h-20 sm:w-32 sm:h-32 md:w-36 md:h-36 flex items-center justify-center ${tilt}`}
+            >
+              <img
+                src={char.image}
+                alt={`${char.name} the ${char.role}`}
+                referrerPolicy="no-referrer"
+                className="w-[92%] h-[92%] object-contain"
+              />
+            </div>
+            <span
+              className="mt-2 px-3 py-0.5 rounded-full font-display font-bold text-sm sm:text-base bg-[#FFFDF7]/95 shadow-sm border"
+              style={{
+                color: 'var(--theme-ink)',
+                borderColor: activeTheme.borderHex,
+              }}
+            >
+              {char.name}
+            </span>
+          </button>
+        ))}
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,708 @@
+// Synthesized kid-friendly Web Audio sound effects + natural friendly Gemini TTS narration
+// with instant client-side caching, background music ducking, and Web Speech fallback.
+
+import { setMusicDucked } from './music';
+import { resolveAppUrl } from './assetUrl';
+import type { ActivityId } from '../game/catalog';
+import {
+  ACTIVITY_VOICE_GUIDE_IDS,
+  FeedbackKind,
+  findPresavedVoiceClip,
+  getVoiceClipById,
+  pickFeedbackClip,
+} from '../game/voiceClips';
+
+export type VoiceStyle = 'sunny' | 'playful' | 'cozy';
+
+// Seeded with clips confirmed present in /public/audio/voices/ so they play immediately with zero 404s.
+const savedVoiceIds = new Set<string>([
+  'num_0',
+  'num_1',
+  'num_2',
+  'num_3',
+  'sample_sunny',
+  'ui_hub_welcome',
+]);
+let manifestLoaded = false;
+let manifestTotalCount = 43;
+let manifestRefreshTimer: number | null = null;
+let manifestListenersAttached = false;
+// On GitHub Pages (static host), /api/* endpoints do not exist; detect once and stay 100% static.
+let backendApiAvailable: boolean | null = null;
+
+export function getSavedVoiceIdsSnapshot(): string[] {
+  return Array.from(savedVoiceIds).sort();
+}
+
+export function isBackendVoiceApiAvailable(): boolean {
+  return backendApiAvailable !== false;
+}
+
+function applyManifestIds(data: { savedIds?: unknown; totalCount?: unknown } | null): void {
+  if (!data) return;
+  if (typeof data.totalCount === 'number' && data.totalCount > 0) {
+    manifestTotalCount = data.totalCount;
+  }
+  if (Array.isArray(data.savedIds)) {
+    for (const id of data.savedIds) {
+      if (typeof id === 'string') savedVoiceIds.add(id);
+    }
+  }
+  // Stop polling cleanly once every pre-saved clip is downloaded offline!
+  if (savedVoiceIds.size >= manifestTotalCount && manifestRefreshTimer !== null && typeof window !== 'undefined') {
+    window.clearInterval(manifestRefreshTimer);
+    manifestRefreshTimer = null;
+  }
+}
+
+export async function refreshSavedVoiceManifest(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  // 1. Always try static manifest.json first (works cleanly on GitHub Pages & offline!)
+  try {
+    const staticRes = await fetch(resolveAppUrl('audio/voices/manifest.json'));
+    if (staticRes.ok) {
+      const ct = staticRes.headers.get('content-type') || '';
+      if (ct.includes('json')) {
+        applyManifestIds((await staticRes.json()) as { savedIds?: unknown; totalCount?: unknown });
+      }
+    }
+  } catch {
+    // Non-fatal offline
+  }
+
+  // 2. If a backend server is present, also check live /api/voices/manifest for newly downloaded clips
+  if (backendApiAvailable === false) return;
+  try {
+    const apiRes = await fetch('/api/voices/manifest');
+    const ct = apiRes.headers.get('content-type') || '';
+    if (apiRes.ok && ct.includes('json')) {
+      backendApiAvailable = true;
+      applyManifestIds((await apiRes.json()) as { savedIds?: unknown; totalCount?: unknown });
+    } else if (apiRes.status === 404 || apiRes.status === 405 || !ct.includes('json')) {
+      backendApiAvailable = false;
+    }
+  } catch {
+    // Leave unchanged if transiently offline
+  }
+}
+
+export function loadSavedVoiceManifest(): void {
+  if (typeof window === 'undefined' || manifestLoaded) return;
+  manifestLoaded = true;
+  void refreshSavedVoiceManifest();
+
+  if (!manifestListenersAttached) {
+    manifestListenersAttached = true;
+    manifestRefreshTimer = window.setInterval(() => {
+      if (savedVoiceIds.size >= manifestTotalCount) {
+        if (manifestRefreshTimer !== null) {
+          window.clearInterval(manifestRefreshTimer);
+          manifestRefreshTimer = null;
+        }
+        return;
+      }
+      if (document.visibilityState === 'visible') {
+        void refreshSavedVoiceManifest();
+      }
+    }, 120_000);
+
+    window.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && savedVoiceIds.size < manifestTotalCount) {
+        void refreshSavedVoiceManifest();
+      }
+    });
+  }
+}
+
+export interface VoiceSyncStatusResponse {
+  status: 'idle' | 'syncing' | 'waiting_quota' | 'complete' | 'unconfigured' | 'error';
+  autoEnabled: boolean;
+  savedCount: number;
+  totalCount: number;
+  savedIds: string[];
+  missingIds: string[];
+  nextCheckAt: number | null;
+  lastCheckedAt: number | null;
+  lastSavedId: string | null;
+  lastError: string | null;
+}
+
+export async function fetchVoiceSyncStatus(): Promise<VoiceSyncStatusResponse | null> {
+  if (typeof window === 'undefined' || backendApiAvailable === false) return null;
+  try {
+    const res = await fetch('/api/voices/status');
+    const ct = res.headers.get('content-type') || '';
+    if (!res.ok || !ct.includes('json')) {
+      if (res.status === 404 || res.status === 405 || !ct.includes('json')) {
+        backendApiAvailable = false;
+      }
+      return null;
+    }
+    backendApiAvailable = true;
+    const data = (await res.json()) as VoiceSyncStatusResponse;
+    applyManifestIds(data);
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export async function triggerVoiceSyncNow(): Promise<VoiceSyncStatusResponse | null> {
+  if (typeof window === 'undefined' || backendApiAvailable === false) return null;
+  try {
+    const res = await fetch('/api/voices/sync', { method: 'POST' });
+    const ct = res.headers.get('content-type') || '';
+    if (!res.ok || !ct.includes('json')) return null;
+    const data = (await res.json()) as VoiceSyncStatusResponse;
+    applyManifestIds(data);
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export async function setVoiceAutoSyncEnabled(
+  enabled: boolean
+): Promise<VoiceSyncStatusResponse | null> {
+  if (typeof window === 'undefined' || backendApiAvailable === false) return null;
+  try {
+    const res = await fetch('/api/voices/auto', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled }),
+    });
+    const ct = res.headers.get('content-type') || '';
+    if (!res.ok || !ct.includes('json')) return null;
+    const data = (await res.json()) as VoiceSyncStatusResponse;
+    applyManifestIds(data);
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  loadSavedVoiceManifest();
+}
+
+let sharedAudioCtx: AudioContext | null = null;
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  if (!sharedAudioCtx) {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return null;
+    try {
+      sharedAudioCtx = new AudioCtx();
+    } catch {
+      return null;
+    }
+  }
+  if (sharedAudioCtx.state === 'suspended') {
+    sharedAudioCtx.resume().catch(() => {
+      // Ignore autoplay lock until user interacts
+    });
+  }
+  return sharedAudioCtx;
+}
+
+function playTone(
+  freq: number,
+  duration: number,
+  type: OscillatorType,
+  gainPeak: number,
+  delay = 0,
+  endFreq?: number
+) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, now);
+  if (endFreq !== undefined) {
+    osc.frequency.exponentialRampToValueAtTime(
+      Math.max(40, endFreq),
+      now + duration
+    );
+  }
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + duration + 0.02);
+}
+
+export function playPopSfx(enabled: boolean, pitchOffset = 0) {
+  if (!enabled) return;
+  const base = 420 + pitchOffset * 38;
+  playTone(base, 0.12, 'sine', 0.14, 0, base * 1.45);
+}
+
+export function playTapSfx(enabled: boolean) {
+  if (!enabled) return;
+  playTone(540, 0.08, 'triangle', 0.09, 0, 680);
+}
+
+export function playBasketDropSfx(enabled: boolean, count: number) {
+  if (!enabled) return;
+  const scale = [261.6, 293.7, 329.6, 349.2, 392.0, 440.0, 493.9, 523.3, 587.3, 659.3];
+  const note = scale[Math.max(0, Math.min(scale.length - 1, count - 1))];
+  playTone(note, 0.2, 'triangle', 0.16, 0, note * 1.02);
+  playTone(note * 2, 0.14, 'sine', 0.05, 0.02);
+}
+
+export function playFingerSfx(enabled: boolean, fingerNumber: number) {
+  if (!enabled) return;
+  const scale = [293.7, 329.6, 369.9, 392.0, 440.0, 493.9, 554.4, 587.3, 659.3, 740.0];
+  const note = scale[Math.max(0, Math.min(scale.length - 1, fingerNumber - 1))];
+  playTone(note, 0.18, 'sine', 0.13, 0, note * 1.06);
+}
+
+export function playGentleRetrySfx(enabled: boolean) {
+  if (!enabled) return;
+  playTone(300, 0.16, 'sine', 0.09, 0, 240);
+  playTone(260, 0.2, 'sine', 0.07, 0.12, 220);
+}
+
+export function playSuccessChimeSfx(enabled: boolean) {
+  if (!enabled) return;
+  playTone(523.25, 0.22, 'triangle', 0.15, 0); // C5
+  playTone(659.25, 0.24, 'triangle', 0.15, 0.11); // E5
+  playTone(783.99, 0.28, 'triangle', 0.16, 0.22); // G5
+  playTone(1046.5, 0.42, 'sine', 0.14, 0.34); // C6
+}
+
+export function playStickerUnlockSfx(enabled: boolean) {
+  if (!enabled) return;
+  const notes = [587.33, 739.99, 880, 1174.66];
+  notes.forEach((n, i) => {
+    playTone(n, 0.32, 'triangle', 0.13, i * 0.09);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Friendly, natural kid-oriented voice narration
+// Order of preference:
+//   1. Pre-saved static MP3 (/audio/voices/<id>.mp3) — instant, 0 API quota
+//   2. Client blob cache (already fetched this session)
+//   3. Live /api/tts (persistent server disk cache + Gemini 3.8 Flash TTS)
+//   4. Shared warm pre-saved MP3 fallback (Sunny voice) if offline / 429
+//   5. Tuned browser SpeechSynthesis fallback (natural pitch 1.03)
+// ---------------------------------------------------------------------------
+
+let currentVoiceStyle: VoiceStyle = 'sunny';
+let speakSeq = 0;
+let activeAudioEl: HTMLAudioElement | null = null;
+let activeAbort: AbortController | null = null;
+let fallbackSpeechTimer: number | null = null;
+
+const MAX_CLIENT_AUDIO_CACHE = 180;
+const audioUrlCache = new Map<string, string>();
+const inflightFetches = new Map<string, Promise<string | null>>();
+
+export function setVoiceStyle(style: VoiceStyle) {
+  currentVoiceStyle = style;
+}
+
+export function getVoiceStyle(): VoiceStyle {
+  return currentVoiceStyle;
+}
+
+function getCacheUrl(key: string): string | null {
+  const existing = audioUrlCache.get(key);
+  if (!existing) return null;
+  audioUrlCache.delete(key);
+  audioUrlCache.set(key, existing);
+  return existing;
+}
+
+function saveCacheUrl(key: string, url: string) {
+  if (audioUrlCache.has(key)) {
+    audioUrlCache.delete(key);
+  } else if (audioUrlCache.size >= MAX_CLIENT_AUDIO_CACHE) {
+    const oldestKey = audioUrlCache.keys().next().value;
+    if (oldestKey) {
+      const oldUrl = audioUrlCache.get(oldestKey);
+      if (oldUrl) URL.revokeObjectURL(oldUrl);
+      audioUrlCache.delete(oldestKey);
+    }
+  }
+  audioUrlCache.set(key, url);
+}
+
+// Natural Web Speech fallback when offline or if TTS quota is temporarily paused
+let cachedFallbackVoice: SpeechSynthesisVoice | null = null;
+let serverTtsPausedUntil = 0;
+
+function pickFriendlyFallbackVoice(): SpeechSynthesisVoice | null {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    return null;
+  }
+  if (cachedFallbackVoice) return cachedFallbackVoice;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices.length) return null;
+
+  const scoreVoice = (v: SpeechSynthesisVoice): number => {
+    const name = v.name.toLowerCase();
+    const lang = v.lang.toLowerCase();
+    if (!lang.startsWith('en')) return -100;
+    let score = 0;
+    if (lang === 'en-us' || lang === 'en-gb') score += 8;
+    if (name.includes('natural')) score += 40;
+    if (name.includes('neural')) score += 38;
+    if (name.includes('online')) score += 20;
+    if (name.includes('enhanced') || name.includes('premium')) score += 30;
+    if (name.includes('aria') || name.includes('jenny') || name.includes('ava')) score += 25;
+    if (name.includes('samantha') || name.includes('allison') || name.includes('zoe')) score += 22;
+    if (name.includes('google us english') || name.includes('google uk english female')) score += 18;
+    if (name.includes('karen') || name.includes('moira') || name.includes('tessa')) score += 14;
+    if (name.includes('compact') || name.includes('espeak') || name.includes('festival')) score -= 40;
+    return score;
+  };
+
+  const ranked = [...voices].sort((a, b) => scoreVoice(b) - scoreVoice(a));
+  cachedFallbackVoice = ranked[0] ?? voices[0];
+  return cachedFallbackVoice;
+}
+
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = () => {
+    cachedFallbackVoice = null;
+  };
+}
+
+function speakWithWebSpeechFallback(
+  text: string,
+  seq: number,
+  options?: { rate?: number; pitch?: number }
+): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setMusicDucked(false);
+      resolve();
+      return;
+    }
+    if (seq !== speakSeq) {
+      resolve();
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      const voice = pickFriendlyFallbackVoice();
+      if (voice) utterance.voice = voice;
+      utterance.lang = voice?.lang || 'en-US';
+      utterance.rate = options?.rate ?? 0.96;
+      utterance.pitch = options?.pitch ?? 1.03;
+      utterance.volume = 0.98;
+      utterance.onstart = () => {
+        if (seq === speakSeq) setMusicDucked(true);
+      };
+      utterance.onend = () => {
+        if (seq === speakSeq) setMusicDucked(false);
+        resolve();
+      };
+      utterance.onerror = () => {
+        if (seq === speakSeq) setMusicDucked(false);
+        resolve();
+      };
+      setMusicDucked(true);
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      if (seq === speakSeq) setMusicDucked(false);
+      resolve();
+    }
+  });
+}
+
+export function stopSpeaking() {
+  speakSeq += 1;
+  if (activeAbort) {
+    activeAbort.abort();
+    activeAbort = null;
+  }
+  if (fallbackSpeechTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(fallbackSpeechTimer);
+    fallbackSpeechTimer = null;
+  }
+  if (activeAudioEl) {
+    try {
+      activeAudioEl.pause();
+      activeAudioEl.currentTime = 0;
+    } catch {
+      // Ignore
+    }
+  }
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Ignore
+    }
+  }
+  setMusicDucked(false);
+}
+
+async function fetchTtsAudioUrl(
+  text: string,
+  style: VoiceStyle,
+  signal: AbortSignal
+): Promise<string | null> {
+  const key = `v2::${style}::${text.toLowerCase()}`;
+  const cached = getCacheUrl(key);
+  if (cached) return cached;
+
+  if (Date.now() < serverTtsPausedUntil || backendApiAvailable === false) {
+    return null;
+  }
+
+  const existingPromise = inflightFetches.get(key);
+  if (existingPromise) return existingPromise;
+
+  const promise = (async () => {
+    try {
+      const response = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, voice: style }),
+        signal,
+      });
+      if (response.status === 429) {
+        const retryHeader = Number(response.headers.get('Retry-After'));
+        const pauseMs =
+          Number.isFinite(retryHeader) && retryHeader > 0
+            ? Math.min(retryHeader * 1000, 90_000)
+            : 60_000;
+        serverTtsPausedUntil = Date.now() + pauseMs;
+        return null;
+      }
+      if (!response.ok) return null;
+      const blob = await response.blob();
+      if (blob.size < 64) return null;
+      const url = URL.createObjectURL(blob);
+      saveCacheUrl(key, url);
+      return url;
+    } catch {
+      return null;
+    } finally {
+      inflightFetches.delete(key);
+    }
+  })();
+
+  inflightFetches.set(key, promise);
+  return promise;
+}
+
+function playAudioUrl(
+  url: string,
+  seq: number,
+  rate?: number
+): Promise<'played' | 'blocked' | 'failed'> {
+  return new Promise((resolve) => {
+    if (typeof window === 'undefined' || seq !== speakSeq) {
+      resolve('played');
+      return;
+    }
+    if (!activeAudioEl) {
+      activeAudioEl = new Audio();
+      activeAudioEl.preload = 'auto';
+    }
+    const audio = activeAudioEl;
+
+    const cleanup = () => {
+      audio.onended = null;
+      audio.onerror = null;
+    };
+
+    audio.pause();
+    audio.src = url;
+    audio.volume = 1.0;
+    audio.playbackRate = rate ? Math.max(0.84, Math.min(1.16, rate)) : 1.0;
+
+    audio.onended = () => {
+      cleanup();
+      if (seq === speakSeq) setMusicDucked(false);
+      resolve('played');
+    };
+    audio.onerror = () => {
+      cleanup();
+      if (seq === speakSeq) setMusicDucked(false);
+      resolve('failed');
+    };
+
+    setMusicDucked(true);
+    const playPromise = audio.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise.catch((err: unknown) => {
+        cleanup();
+        if (seq === speakSeq) setMusicDucked(false);
+        const name = err instanceof Error ? err.name : '';
+        resolve(name === 'NotAllowedError' ? 'blocked' : 'failed');
+      });
+    } else {
+      resolve('played');
+    }
+  });
+}
+
+async function speakSingleItem(
+  item: string | { clipId: string; fallbackText?: string },
+  seq: number,
+  options?: { rate?: number; pitch?: number; voiceStyle?: VoiceStyle }
+): Promise<void> {
+  if (seq !== speakSeq) return;
+  const style = options?.voiceStyle ?? currentVoiceStyle;
+
+  let text = '';
+  let exactStaticUrl: string | null = null;
+  let fallbackStaticUrl: string | null = null;
+
+  if (typeof item === 'string') {
+    text = item.replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    const exactClip = findPresavedVoiceClip(text, style, false);
+    if (exactClip && savedVoiceIds.has(exactClip.id)) {
+      exactStaticUrl = resolveAppUrl(exactClip.file);
+    } else {
+      const sharedClip = findPresavedVoiceClip(text, style, true);
+      if (sharedClip && savedVoiceIds.has(sharedClip.id)) {
+        fallbackStaticUrl = resolveAppUrl(sharedClip.file);
+      }
+    }
+  } else {
+    const clip = getVoiceClipById(item.clipId);
+    text = (clip?.text ?? item.fallbackText ?? '').replace(/\s+/g, ' ').trim();
+    if (clip && savedVoiceIds.has(clip.id)) {
+      if (clip.voiceStyle === style) {
+        exactStaticUrl = resolveAppUrl(clip.file);
+      } else if (clip.sharedFallback) {
+        fallbackStaticUrl = resolveAppUrl(clip.file);
+      }
+    }
+  }
+
+  // 1. Instant pre-saved MP3 matching the active voice style
+  if (exactStaticUrl) {
+    const res = await playAudioUrl(exactStaticUrl, seq, options?.rate);
+    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
+  }
+
+  if (!text || seq !== speakSeq) return;
+
+  // 2. Client memory blob cache
+  const key = `v2::${style}::${text.toLowerCase()}`;
+  const cachedUrl = getCacheUrl(key);
+  if (cachedUrl) {
+    const res = await playAudioUrl(cachedUrl, seq, options?.rate);
+    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
+  }
+
+  // 3. Live /api/tts (server disk cache + Gemini 3.8 Flash TTS)
+  const controller = new AbortController();
+  activeAbort = controller;
+  const url = await fetchTtsAudioUrl(text, style, controller.signal);
+  if (activeAbort === controller) {
+    activeAbort = null;
+  }
+  if (seq !== speakSeq) return;
+  if (url) {
+    const res = await playAudioUrl(url, seq, options?.rate);
+    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
+  }
+
+  // 4. Warm pre-saved shared MP3 fallback (avoids robotic fallback if quota is paused)
+  if (fallbackStaticUrl) {
+    const res = await playAudioUrl(fallbackStaticUrl, seq, options?.rate);
+    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
+  }
+
+  // 5. Tuned browser SpeechSynthesis fallback (natural pitch 1.03)
+  await speakWithWebSpeechFallback(text, seq, options);
+}
+
+export function speakText(
+  text: string,
+  enabled: boolean,
+  options?: {
+    rate?: number;
+    pitch?: number;
+    interrupt?: boolean;
+    voiceStyle?: VoiceStyle;
+  }
+) {
+  if (!enabled || typeof window === 'undefined') return;
+  if (options?.interrupt !== false) {
+    stopSpeaking();
+  }
+  const seq = speakSeq;
+  void speakSingleItem(text, seq, options);
+}
+
+/** Speak a sequence of pre-saved clips and/or text phrases seamlessly back-to-back. */
+export function speakSequence(
+  items: Array<string | { clipId: string; fallbackText?: string }>,
+  enabled: boolean,
+  options?: {
+    interrupt?: boolean;
+    voiceStyle?: VoiceStyle;
+  }
+) {
+  if (!enabled || typeof window === 'undefined' || items.length === 0) return;
+  if (options?.interrupt !== false) {
+    stopSpeaking();
+  }
+  const seq = speakSeq;
+  void (async () => {
+    for (const item of items) {
+      if (seq !== speakSeq) return;
+      await speakSingleItem(item, seq, { voiceStyle: options?.voiceStyle });
+    }
+  })();
+}
+
+/** Play an instant appreciation, gentle correction, next-task, level-up, or trophy voice clip. */
+export function speakFeedback(
+  kind: FeedbackKind,
+  enabled: boolean,
+  options?: {
+    thenText?: string;
+    thenClipId?: string;
+    alsoLevelUp?: boolean;
+    interrupt?: boolean;
+  }
+): string {
+  const clip = pickFeedbackClip(kind);
+  if (!enabled || typeof window === 'undefined') return clip.text;
+  const items: Array<string | { clipId: string; fallbackText?: string }> = [
+    { clipId: clip.id, fallbackText: clip.text },
+  ];
+  if (options?.alsoLevelUp) {
+    items.push({ clipId: 'milestone_level_up' });
+  }
+  if (options?.thenClipId) {
+    items.push({ clipId: options.thenClipId });
+  } else if (options?.thenText) {
+    items.push(options.thenText);
+  }
+  speakSequence(items, true, { interrupt: options?.interrupt });
+  return clip.text;
+}
+
+/** Automatically guide the child through how to play a game, then read the first puzzle prompt. */
+export function speakGameIntro(
+  activityId: ActivityId,
+  firstPrompt: string,
+  enabled: boolean
+) {
+  if (!enabled || typeof window === 'undefined') return;
+  const guideId = ACTIVITY_VOICE_GUIDE_IDS[activityId];
+  speakSequence([{ clipId: guideId }, firstPrompt], true);
+}
+
