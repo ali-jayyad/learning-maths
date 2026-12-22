@@ -191,10 +191,9 @@ export function TitleScreen({
           className="mb-2.5 font-display font-bold text-sm sm:text-base text-center"
           style={{
             color: 'var(--theme-ink)',
-            textShadow: '0 2px 0 rgba(255,255,255,0.94)',
           }}
         >
-          Tap a friend to hear a kindness story!
+          Tap a friend to hear a story
         </p>
         <div className="w-full flex items-end justify-center gap-3 sm:gap-7 px-2">
           {[
@@ -212,7 +211,7 @@ export function TitleScreen({
                 data-testid={`title-friend-${char.id}`}
                 data-story-slot={slotShown ?? 0}
                 onClick={() => handleSelectFriendStory(char.id)}
-                aria-label={`Hear a kindness story from ${char.name}`}
+                aria-label={`Hear a story from ${char.name}`}
                 className="group flex flex-col items-center cursor-pointer transition-transform hover:scale-105"
               >
                 <div

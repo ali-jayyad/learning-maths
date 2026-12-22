@@ -1,25 +1,6 @@
 import { resolveAppUrl } from '../utils/assetUrl';
 import type { AnimalId } from './catalog';
 
-export type StoryOverlayKind =
-  | 'none'
-  | 'morningDaisies'
-  | 'ribbonAndAnts'
-  | 'antTeamReturn'
-  | 'twoCarrots'
-  | 'doubleSmiles'
-  | 'bearHelpsPip'
-  | 'bearAndPipSmile'
-  | 'ducklingInGrass'
-  | 'fiveSteps'
-  | 'miloAndOliver'
-  | 'berryButterflies'
-  | 'miloTruth'
-  | 'freshBerries'
-  | 'morningPip'
-  | 'steadyBarnaby'
-  | 'allFourFriends';
-
 export interface FriendStoryFrame {
   id: string;
   image: string;
@@ -27,7 +8,6 @@ export interface FriendStoryFrame {
   caption: string;
   focalPosition?: string;
   zoomScale?: number;
-  overlayKind?: StoryOverlayKind;
 }
 
 export interface FriendStory {
@@ -45,13 +25,18 @@ export interface FriendStory {
 }
 
 export const STORY_ART = {
-  meadowCanvas: resolveAppUrl('src/assets/images/sticker_album_scene_1797839082029.jpg'),
   pipClover: resolveAppUrl('src/assets/images/pip_clover_story_1797941118735.jpg'),
+  pipRibbonAnts: resolveAppUrl('src/assets/images/pip_ribbon_ants_1797942256037.jpg'),
   pipCarrots: resolveAppUrl('src/assets/images/pip_carrots_story_1797941121133.jpg'),
+  barnabyHelpsPip: resolveAppUrl('src/assets/images/barnaby_helps_pip_1797942257568.jpg'),
   barnabyFriends: resolveAppUrl('src/assets/images/barnaby_friends_story_1797941122199.jpg'),
   barnabyDuckling: resolveAppUrl('src/assets/images/barnaby_duckling_story_1797941123595.jpg'),
   miloBrook: resolveAppUrl('src/assets/images/milo_brook_story_1797941124172.jpg'),
+  miloBerryBasket: resolveAppUrl('src/assets/images/milo_berry_basket_1797942254388.jpg'),
   oliverLantern: resolveAppUrl('src/assets/images/oliver_lantern_story_1797941124412.jpg'),
+  oliverMorningListen: resolveAppUrl('src/assets/images/oliver_morning_listen_1797942255009.jpg'),
+  oliverHillWalk: resolveAppUrl('src/assets/images/oliver_hill_walk_1797942254604.jpg'),
+  oliverMeadowHarmony: resolveAppUrl('src/assets/images/oliver_meadow_harmony_1797942254498.jpg'),
 } as const;
 
 export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory]> = {
@@ -70,35 +55,35 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
       frames: [
         {
           id: 'pip_1_f1',
-          image: STORY_ART.meadowCanvas,
-          alt: 'Pip the bunny in a sunny watercolor wildflower meadow',
+          image: STORY_ART.pipClover,
+          alt: 'Pip the bunny spotting a tiny ant carrying a heavy crumb in the sunny meadow',
           caption: 'One sunny morning in the meadow, Pip spotted a tiny ant with a heavy crumb.',
-          overlayKind: 'morningDaisies',
+          focalPosition: '58% 58%',
+          zoomScale: 1.24,
         },
         {
           id: 'pip_1_f2',
           image: STORY_ART.pipClover,
           alt: 'Pip gently placing a green clover leaf as a bridge over a puddle for the tiny ant',
           caption: 'Pip gently laid a green clover leaf across the puddle like a little bridge.',
-          focalPosition: '50% 62%',
-          zoomScale: 1.02,
-          overlayKind: 'none',
+          focalPosition: '50% 60%',
+          zoomScale: 1.0,
         },
         {
           id: 'pip_1_f3',
-          image: STORY_ART.pipClover,
-          alt: 'Pip smiling beside clover leaves as helpful ants rescue a golden ribbon',
-          caption: "Later, Pip's ribbon blew into a thorny bush, and the grateful ants hurried over!",
-          focalPosition: '42% 72%',
-          zoomScale: 1.18,
-          overlayKind: 'ribbonAndAnts',
+          image: STORY_ART.pipRibbonAnts,
+          alt: 'Helpful brown ants carrying Pip pink silk bow ribbon back from a blossoming bush',
+          caption: "Later, Pip's ribbon blew into a bush, and the grateful ants carried it right back!",
+          focalPosition: '50% 56%',
+          zoomScale: 1.0,
         },
         {
           id: 'pip_1_f4',
-          image: STORY_ART.meadowCanvas,
-          alt: 'Pip celebrating with her ant friends in the sunny meadow',
+          image: STORY_ART.pipRibbonAnts,
+          alt: 'Pip beaming joyfully beside the team of friendly ants bringing back her pink bow',
           caption: 'No matter how small you are, a kind heart makes big magic!',
-          overlayKind: 'antTeamReturn',
+          focalPosition: '60% 62%',
+          zoomScale: 1.22,
         },
       ],
     },
@@ -116,35 +101,35 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
       frames: [
         {
           id: 'pip_2_f1',
-          image: STORY_ART.meadowCanvas,
-          alt: 'Pip bunny with two bright crunchy carrots in the meadow',
-          caption: 'Pip discovered two sweet, crunchy carrots growing in the sunny meadow.',
-          overlayKind: 'twoCarrots',
+          image: STORY_ART.pipCarrots,
+          alt: 'Pip the bunny smiling with a bright crunchy carrot by the meadow fence',
+          caption: 'Pip discovered sweet, crunchy carrots growing in the sunny meadow.',
+          focalPosition: '44% 58%',
+          zoomScale: 1.18,
         },
         {
           id: 'pip_2_f2',
           image: STORY_ART.pipCarrots,
           alt: 'Pip happily sharing a crunchy carrot with little squirrel by the fence',
           caption: 'Pip spotted a hungry little squirrel by the fence and shared her extra carrot.',
-          focalPosition: '54% 58%',
-          zoomScale: 1.02,
-          overlayKind: 'none',
+          focalPosition: '56% 60%',
+          zoomScale: 1.0,
         },
         {
           id: 'pip_2_f3',
           image: STORY_ART.pipCarrots,
           alt: 'Green carrot-top sprouts planted neatly in warm garden soil',
           caption: 'They laughed together and tucked the green carrot tops into the warm soil!',
-          focalPosition: '28% 68%',
-          zoomScale: 1.24,
-          overlayKind: 'none',
+          focalPosition: '24% 68%',
+          zoomScale: 1.28,
         },
         {
           id: 'pip_2_f4',
-          image: STORY_ART.meadowCanvas,
-          alt: 'Pip beaming happily with blooming meadow flowers',
+          image: STORY_ART.pipCarrots,
+          alt: 'Pip and squirrel laughing together warmly in the daisy-framed meadow',
           caption: 'Sharing one treat turns into two big smiles every single time!',
-          overlayKind: 'doubleSmiles',
+          focalPosition: '50% 54%',
+          zoomScale: 1.0,
         },
       ],
     },
@@ -164,10 +149,11 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
       frames: [
         {
           id: 'barnaby_1_f1',
-          image: STORY_ART.meadowCanvas,
-          alt: 'Barnaby Bear pausing kindly to help tiny Pip in the meadow',
+          image: STORY_ART.barnabyHelpsPip,
+          alt: 'Barnaby Bear kneeling kindly to brush grass off tiny Pip knee on the sunny path',
           caption: 'Barnaby paused his nap to gently help tiny Pip dust off his knees.',
-          overlayKind: 'bearHelpsPip',
+          focalPosition: '50% 56%',
+          zoomScale: 1.0,
         },
         {
           id: 'barnaby_1_f2',
@@ -176,7 +162,6 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
           caption: "The next week, Barnaby's favorite honey jar got stuck under a narrow mossy log!",
           focalPosition: '52% 62%',
           zoomScale: 1.24,
-          overlayKind: 'none',
         },
         {
           id: 'barnaby_1_f3',
@@ -184,15 +169,15 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
           alt: 'Barnaby Bear and quick little Pip rescuing the glowing golden honey jar together',
           caption: 'Small, quick Pip squeezed right in and helped Barnaby rescue the honey jar!',
           focalPosition: '50% 55%',
-          zoomScale: 1.02,
-          overlayKind: 'none',
+          zoomScale: 1.0,
         },
         {
           id: 'barnaby_1_f4',
-          image: STORY_ART.meadowCanvas,
-          alt: 'Barnaby Bear and Pip Bunny smiling together as best friends',
+          image: STORY_ART.oliverMeadowHarmony,
+          alt: 'Barnaby Bear smiling warmly with Pip and his woodland friends in the sunny meadow',
           caption: 'Being gentle and helpful always builds the strongest friendships!',
-          overlayKind: 'bearAndPipSmile',
+          focalPosition: '54% 58%',
+          zoomScale: 1.04,
         },
       ],
     },
@@ -210,37 +195,35 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
       frames: [
         {
           id: 'barnaby_2_f1',
-          image: STORY_ART.meadowCanvas,
-          alt: 'A little lost duckling peeking out from tall meadow clovers',
+          image: STORY_ART.barnabyDuckling,
+          alt: 'Fluffy yellow duckling peeking cautiously beside the tall meadow grass',
           caption: 'Baby duckling felt scared when she lost her way in the tall grass.',
-          overlayKind: 'ducklingInGrass',
+          focalPosition: '54% 72%',
+          zoomScale: 1.32,
         },
         {
           id: 'barnaby_2_f2',
           image: STORY_ART.barnabyDuckling,
           alt: 'Barnaby Bear bending gently to hold paws with the fluffy yellow duckling',
           caption: 'Barnaby did not rush—he held out his big warm paw with a gentle smile.',
-          focalPosition: '48% 64%',
-          zoomScale: 1.16,
-          overlayKind: 'none',
+          focalPosition: '46% 64%',
+          zoomScale: 1.2,
         },
         {
           id: 'barnaby_2_f3',
           image: STORY_ART.barnabyDuckling,
-          alt: 'Barnaby and duckling counting five calm steps along the daisy path',
+          alt: 'Barnaby Bear and baby duckling walking slowly along the daisy path toward the pond',
           caption: 'Together they counted five calm, slow steps along the daisy-lined path.',
-          focalPosition: '50% 58%',
-          zoomScale: 1.02,
-          overlayKind: 'fiveSteps',
+          focalPosition: '50% 56%',
+          zoomScale: 1.0,
         },
         {
           id: 'barnaby_2_f4',
           image: STORY_ART.barnabyDuckling,
           alt: 'Peaceful sunlit meadow pond waiting warmly ahead',
           caption: 'True strength is how kindly you help someone feel safe!',
-          focalPosition: '60% 42%',
-          zoomScale: 1.22,
-          overlayKind: 'none',
+          focalPosition: '62% 40%',
+          zoomScale: 1.24,
         },
       ],
     },
@@ -263,16 +246,16 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
           image: STORY_ART.miloBrook,
           alt: 'Sparkling woodland brook where smooth pebbles splash gently',
           caption: 'At first, splash—every pebble tumbled right into the sparkling brook!',
-          focalPosition: '56% 74%',
-          zoomScale: 1.25,
-          overlayKind: 'none',
+          focalPosition: '58% 72%',
+          zoomScale: 1.28,
         },
         {
           id: 'milo_1_f2',
-          image: STORY_ART.meadowCanvas,
-          alt: 'Wise Oliver Owl encouraging Milo Fox with a gentle idea',
+          image: STORY_ART.oliverMeadowHarmony,
+          alt: 'Wise Oliver Owl encouraging Milo Fox with a gentle idea in the sunny meadow',
           caption: 'Oliver showed Milo how to line the stones up from smallest to biggest.',
-          overlayKind: 'miloAndOliver',
+          focalPosition: '48% 58%',
+          zoomScale: 1.0,
         },
         {
           id: 'milo_1_f3',
@@ -280,17 +263,15 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
           alt: 'Milo Fox placing four sorted stepping pebbles across the brook',
           caption: 'On try number four, the stepping-stone bridge stood strong and steady!',
           focalPosition: '50% 56%',
-          zoomScale: 1.02,
-          overlayKind: 'none',
+          zoomScale: 1.0,
         },
         {
           id: 'milo_1_f4',
           image: STORY_ART.miloBrook,
           alt: 'Smiling Milo Fox proud of his pebble bridge in the sunny meadow',
           caption: 'Every mistake is just a clue teaching your clever brain how to grow!',
-          focalPosition: '46% 42%',
-          zoomScale: 1.2,
-          overlayKind: 'none',
+          focalPosition: '44% 46%',
+          zoomScale: 1.24,
         },
       ],
     },
@@ -308,35 +289,35 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
       frames: [
         {
           id: 'milo_2_f1',
-          image: STORY_ART.miloBrook,
-          alt: 'Fluttering pastel butterflies above wild meadow berry bushes',
+          image: STORY_ART.miloBerryBasket,
+          alt: 'Fluttering pastel butterflies above wild red and blue berry bushes',
           caption: "While chasing butterflies, Milo bumped right into Barnaby's berry basket!",
-          focalPosition: '78% 62%',
-          zoomScale: 1.26,
-          overlayKind: 'berryButterflies',
+          focalPosition: '76% 58%',
+          zoomScale: 1.28,
         },
         {
           id: 'milo_2_f2',
-          image: STORY_ART.meadowCanvas,
-          alt: 'Milo Fox bravely telling the truth to Barnaby Bear',
+          image: STORY_ART.miloBerryBasket,
+          alt: 'Milo Fox bravely speaking honestly with Barnaby Bear by the berry basket',
           caption: "Milo listened to his heart, told the truth, and said, \"I'm sorry.\"",
-          overlayKind: 'miloTruth',
+          focalPosition: '42% 54%',
+          zoomScale: 1.22,
         },
         {
           id: 'milo_2_f3',
-          image: STORY_ART.meadowCanvas,
-          alt: 'Milo and Barnaby picking twice as many bright berries together',
+          image: STORY_ART.miloBerryBasket,
+          alt: 'Milo and Barnaby happily filling a woven wicker basket overflowing with fresh berries',
           caption: 'Together they picked fresh berries—twice as many as before!',
-          overlayKind: 'freshBerries',
+          focalPosition: '50% 56%',
+          zoomScale: 1.0,
         },
         {
           id: 'milo_2_f4',
-          image: STORY_ART.miloBrook,
-          alt: 'Milo smiling happily by the sunlit meadow stream and wildflowers',
+          image: STORY_ART.miloBerryBasket,
+          alt: 'Milo Fox and Barnaby Bear smiling brightly together beside fluttering butterflies',
           caption: 'Telling the truth and helping fix a mess makes trust shine even brighter!',
           focalPosition: '50% 52%',
-          zoomScale: 1.02,
-          overlayKind: 'none',
+          zoomScale: 1.0,
         },
       ],
     },
@@ -359,9 +340,8 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
           image: STORY_ART.oliverLantern,
           alt: 'Bluebirds flying through misty twilight above the meadow trees',
           caption: 'One misty evening, the meadow birds could not find their oak tree in the dark.',
-          focalPosition: '75% 38%',
-          zoomScale: 1.24,
-          overlayKind: 'none',
+          focalPosition: '76% 36%',
+          zoomScale: 1.28,
         },
         {
           id: 'oliver_1_f2',
@@ -370,7 +350,6 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
           caption: 'Oliver saw tiny fireflies glowing together to light the whole evening sky.',
           focalPosition: '48% 36%',
           zoomScale: 1.22,
-          overlayKind: 'none',
         },
         {
           id: 'oliver_1_f3',
@@ -378,17 +357,15 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
           alt: 'Oliver Owl perched kindly with a warm golden lantern guiding bluebirds home',
           caption: 'So Oliver lit his warm lantern and hooted softly to guide them home!',
           focalPosition: '50% 52%',
-          zoomScale: 1.02,
-          overlayKind: 'none',
+          zoomScale: 1.0,
         },
         {
           id: 'oliver_1_f4',
           image: STORY_ART.oliverLantern,
           alt: 'Little bluebirds landing happily in their cozy mossy oak nest',
           caption: "Even one gentle voice can light someone's whole way!",
-          focalPosition: '76% 66%',
-          zoomScale: 1.24,
-          overlayKind: 'none',
+          focalPosition: '76% 68%',
+          zoomScale: 1.28,
         },
       ],
     },
@@ -406,35 +383,35 @@ export const FRIEND_STORIES: Record<AnimalId, readonly [FriendStory, FriendStory
       frames: [
         {
           id: 'oliver_2_f1',
-          image: STORY_ART.meadowCanvas,
-          alt: 'Pip hopping cheerfully past waking morning sunflowers and daisies',
-          caption: "Pip's quick, joyful hops woke the sleeping morning flowers!",
-          overlayKind: 'morningPip',
+          image: STORY_ART.oliverMorningListen,
+          alt: 'Oliver Owl listening peacefully at sunrise while Pip hops joyfully past morning daisies',
+          caption: "One quiet morning, Oliver noticed Pip's quick hops woke the sleeping flowers!",
+          focalPosition: '50% 54%',
+          zoomScale: 1.0,
         },
         {
           id: 'oliver_2_f2',
-          image: STORY_ART.barnabyDuckling,
-          alt: 'Barnaby Bear walking steadily with gentle care along the meadow hills',
+          image: STORY_ART.oliverHillWalk,
+          alt: 'Oliver Owl watching warmly from a branch as Barnaby Bear walks steadily with forest friends',
           caption: "Barnaby's calm, steady paws kept every little friend safe on steep hills.",
-          focalPosition: '40% 56%',
-          zoomScale: 1.15,
-          overlayKind: 'steadyBarnaby',
+          focalPosition: '50% 54%',
+          zoomScale: 1.0,
         },
         {
           id: 'oliver_2_f3',
-          image: STORY_ART.oliverLantern,
-          alt: 'Oliver Owl listening thoughtfully from his leafy oak branch',
-          caption: 'Oliver stopped, listened closely, and noticed the gift inside each friend.',
-          focalPosition: '36% 48%',
-          zoomScale: 1.24,
-          overlayKind: 'none',
+          image: STORY_ART.oliverMorningListen,
+          alt: 'Oliver Owl smiling thoughtfully on a mossy oak branch in warm golden morning light',
+          caption: 'Oliver stopped, listened closely, and saw the gift inside each friend.',
+          focalPosition: '30% 42%',
+          zoomScale: 1.32,
         },
         {
           id: 'oliver_2_f4',
-          image: STORY_ART.meadowCanvas,
-          alt: 'Pip, Barnaby, Milo, and Oliver smiling together in the sunny meadow',
+          image: STORY_ART.oliverMeadowHarmony,
+          alt: 'Oliver Owl, Pip Bunny, Barnaby Bear, and Milo Fox smiling together under golden musical sunbeams',
           caption: 'Appreciating what makes each friend special lets the meadow sing in harmony!',
-          overlayKind: 'allFourFriends',
+          focalPosition: '50% 54%',
+          zoomScale: 1.0,
         },
       ],
     },
