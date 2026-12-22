@@ -1,4 +1,5 @@
 import type { ActivityId, VoiceStyle } from './catalog';
+import { getAllFriendStories } from './friendStories';
 
 export interface VoiceClipEntry {
   id: string;
@@ -126,6 +127,21 @@ export const VOICE_CLIPS: VoiceClipEntry[] = [
   { id: 'sample_sunny', text: 'Yay! Hi friend! Ready to count and smile together?', voiceStyle: 'sunny', file: '/audio/voices/sample_sunny.mp3', sharedFallback: false },
   { id: 'sample_playful', text: 'Woohoo! Let us hop, count, and earn shiny stars!', voiceStyle: 'playful', file: '/audio/voices/sample_playful.mp3', sharedFallback: false },
   { id: 'sample_cozy', text: 'Hello little star! Take your time and let us learn together.', voiceStyle: 'cozy', file: '/audio/voices/sample_cozy.mp3', sharedFallback: false },
+
+  // Home screen animal friend kindness & friendship stories (8 clips)
+  ...getAllFriendStories().map((story) => ({
+    id: story.id,
+    text: story.text,
+    voiceStyle: (
+      story.animalId === 'barnaby' || story.animalId === 'oliver'
+        ? 'cozy'
+        : story.animalId === 'pip'
+          ? 'playful'
+          : 'sunny'
+    ) as VoiceStyle,
+    file: story.file,
+    sharedFallback: true,
+  })),
 ];
 
 export const ACTIVITY_VOICE_GUIDE_IDS: Record<ActivityId, string> = {

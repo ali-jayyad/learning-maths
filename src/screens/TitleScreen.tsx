@@ -1,12 +1,16 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Lock, Music, Play, Volume2 } from 'lucide-react';
-import { ANIMALS, ASSETS, ThemeId, THEMES } from '../game/catalog';
+import { AnimalId, ANIMALS, ASSETS, ThemeId, THEMES } from '../game/catalog';
+import { FRIEND_STORIES, pickNextStoryIndex } from '../game/friendStories';
+import { FriendStoryPopup } from '../components/FriendStoryPopup';
 import { BrandEmblemSvg } from '../components/StorybookArt';
+import { speakFriendStory, stopSpeaking } from '../utils/audio';
 
 interface TitleScreenProps {
   theme: ThemeId;
   musicEnabled: boolean;
   onToggleMusic: () => void;
+  onUnlockMusic: () => void;
   onOpenGrownUps: () => void;
   onStart: () => void;
   onSayHello: () => void;
@@ -16,11 +20,47 @@ export function TitleScreen({
   theme,
   musicEnabled,
   onToggleMusic,
+  onUnlockMusic,
   onOpenGrownUps,
   onStart,
   onSayHello,
 }: TitleScreenProps) {
   const activeTheme = THEMES[theme];
+  const [storyCursor, setStoryCursor] = useState<Partial<Record<AnimalId, 0 | 1>>>({});
+  const [activeStory, setActiveStory] = useState<{
+    animalId: AnimalId;
+    index: 0 | 1;
+    bounceSeq: number;
+  } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+    };
+  }, []);
+
+  const handleSelectFriendStory = (animalId: AnimalId) => {
+    onUnlockMusic();
+    const nextIdx = pickNextStoryIndex(storyCursor[animalId]);
+    setStoryCursor((prev) => ({ ...prev, [animalId]: nextIdx }));
+    setActiveStory((prev) => ({
+      animalId,
+      index: nextIdx,
+      bounceSeq: (prev?.bounceSeq ?? 0) + 1,
+    }));
+    speakFriendStory(FRIEND_STORIES[animalId][nextIdx], true);
+  };
+
+  const handleCloseStory = () => {
+    stopSpeaking();
+    setActiveStory(null);
+  };
+
+  const currentStory = activeStory
+    ? FRIEND_STORIES[activeStory.animalId][activeStory.index]
+    : null;
+  const currentAnimal = activeStory ? ANIMALS[activeStory.animalId] : null;
+
   return (
     <main className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-between px-4 py-5 sm:py-7">
       {/* Full-bleed sunny storybook meadow backdrop */}
@@ -104,7 +144,10 @@ export function TitleScreen({
           <button
             type="button"
             data-start="true"
-            onClick={onStart}
+            onClick={() => {
+              setActiveStory(null);
+              onStart();
+            }}
             style={{
               backgroundColor: activeTheme.accentHex,
               boxShadow: `0 8px 0 ${activeTheme.accentDarkHex}, 0 14px 26px ${activeTheme.accentDarkHex}55`,
@@ -130,42 +173,82 @@ export function TitleScreen({
         </div>
       </div>
 
-      {/* Cheerful waving animal crew resting on the meadow */}
-      <div className="relative z-10 w-full max-w-5xl mt-10 sm:mt-8 flex items-end justify-center gap-3 sm:gap-7 px-2">
-        {[
-          { char: ANIMALS.pip, cls: 'anim-float-slow', tilt: '-rotate-3' },
-          { char: ANIMALS.barnaby, cls: 'anim-float-alt', tilt: 'rotate-2' },
-          { char: ANIMALS.milo, cls: 'anim-float-slow', tilt: '-rotate-2' },
-          { char: ANIMALS.oliver, cls: 'anim-float-alt', tilt: 'rotate-3' },
-        ].map(({ char, cls, tilt }) => (
-          <button
-            key={char.id}
-            type="button"
-            onClick={onStart}
-            aria-label={`Play with ${char.name}`}
-            className={`group flex flex-col items-center cursor-pointer transition-transform hover:scale-105 ${cls}`}
-          >
-            <div
-              className={`sticker-frame rounded-full overflow-hidden w-20 h-20 sm:w-32 sm:h-32 md:w-36 md:h-36 flex items-center justify-center ${tilt}`}
-            >
-              <img
-                src={char.image}
-                alt={`${char.name} the ${char.role}`}
-                referrerPolicy="no-referrer"
-                className="w-[92%] h-[92%] object-contain"
-              />
-            </div>
-            <span
-              className="mt-2 px-3 py-0.5 rounded-full font-display font-bold text-sm sm:text-base bg-[#FFFDF7]/95 shadow-sm border"
-              style={{
-                color: 'var(--theme-ink)',
-                borderColor: activeTheme.borderHex,
-              }}
-            >
-              {char.name}
-            </span>
-          </button>
-        ))}
+      {/* Friend Story Card Overlay with 4 swipeable watercolor storybook illustrations */}
+      {currentStory && currentAnimal && activeStory && (
+        <FriendStoryPopup
+          story={currentStory}
+          animal={currentAnimal}
+          bounceSeq={activeStory.bounceSeq}
+          onReplayAudio={() => speakFriendStory(currentStory, true)}
+          onSwitchStory={() => handleSelectFriendStory(activeStory.animalId)}
+          onClose={handleCloseStory}
+        />
+      )}
+
+      {/* Cheerful animal crew resting on the meadow — tap any friend to hear their kindness stories */}
+      <div className="relative z-40 w-full max-w-5xl mt-8 sm:mt-6 flex flex-col items-center">
+        <p
+          className="mb-2.5 font-display font-bold text-sm sm:text-base text-center"
+          style={{
+            color: 'var(--theme-ink)',
+            textShadow: '0 2px 0 rgba(255,255,255,0.94)',
+          }}
+        >
+          Tap a friend to hear a kindness story!
+        </p>
+        <div className="w-full flex items-end justify-center gap-3 sm:gap-7 px-2">
+          {[
+            { char: ANIMALS.pip, cls: 'anim-float-slow', tilt: '-rotate-3' },
+            { char: ANIMALS.barnaby, cls: 'anim-float-alt', tilt: 'rotate-2' },
+            { char: ANIMALS.milo, cls: 'anim-float-slow', tilt: '-rotate-2' },
+            { char: ANIMALS.oliver, cls: 'anim-float-alt', tilt: 'rotate-3' },
+          ].map(({ char, cls, tilt }) => {
+            const isActive = activeStory?.animalId === char.id;
+            const slotShown = storyCursor[char.id] !== undefined ? storyCursor[char.id]! + 1 : null;
+            return (
+              <button
+                key={char.id}
+                type="button"
+                data-testid={`title-friend-${char.id}`}
+                data-story-slot={slotShown ?? 0}
+                onClick={() => handleSelectFriendStory(char.id)}
+                aria-label={`Hear a kindness story from ${char.name}`}
+                className="group flex flex-col items-center cursor-pointer transition-transform hover:scale-105"
+              >
+                <div
+                  key={isActive ? activeStory?.bounceSeq : 0}
+                  style={
+                    isActive
+                      ? {
+                          borderColor: char.accentHex,
+                          boxShadow: `0 0 0 4px ${char.accentHex}44, 0 10px 22px rgba(74,48,24,0.22)`,
+                        }
+                      : undefined
+                  }
+                  className={`sticker-frame rounded-full overflow-hidden w-20 h-20 sm:w-28 sm:h-28 md:w-32 md:h-32 flex items-center justify-center ${tilt} ${
+                    isActive ? 'anim-bounce-once' : cls
+                  }`}
+                >
+                  <img
+                    src={char.image}
+                    alt={`${char.name} the ${char.role}`}
+                    referrerPolicy="no-referrer"
+                    className="w-[92%] h-[92%] object-contain"
+                  />
+                </div>
+                <span
+                  className="mt-2 px-2.5 sm:px-3 py-0.5 rounded-full font-display font-bold text-xs sm:text-base bg-[#FFFDF7]/95 shadow-sm border whitespace-nowrap"
+                  style={{
+                    color: isActive ? char.accentHex : 'var(--theme-ink)',
+                    borderColor: isActive ? char.accentHex : activeTheme.borderHex,
+                  }}
+                >
+                  {isActive && slotShown ? `${char.name} (${slotShown}/2)` : char.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </main>
   );

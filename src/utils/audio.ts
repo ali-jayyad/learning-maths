@@ -4,6 +4,7 @@
 import { setMusicDucked } from './music';
 import { resolveAppUrl } from './assetUrl';
 import type { ActivityId, AnimalId } from '../game/catalog';
+import type { FriendStory } from '../game/friendStories';
 import {
   ACTIVITY_VOICE_GUIDE_IDS,
   FeedbackKind,
@@ -331,6 +332,28 @@ let speakSeq = 0;
 let activeAudioEl: HTMLAudioElement | null = null;
 let activeAbort: AbortController | null = null;
 let fallbackSpeechTimer: number | null = null;
+let activeStorySeq: number | null = null;
+const storyProgressListeners = new Set<(fraction: number) => void>();
+
+export function subscribeStoryProgress(
+  listener: (fraction: number) => void
+): () => void {
+  storyProgressListeners.add(listener);
+  return () => {
+    storyProgressListeners.delete(listener);
+  };
+}
+
+function emitStoryProgress(fraction: number) {
+  const clamped = Math.max(0, Math.min(1, fraction));
+  storyProgressListeners.forEach((fn) => {
+    try {
+      fn(clamped);
+    } catch {
+      // Ignore listener error
+    }
+  });
+}
 
 const MAX_CLIENT_AUDIO_CACHE = 180;
 const audioUrlCache = new Map<string, string>();
@@ -617,6 +640,7 @@ function playAudioUrl(
     const cleanup = () => {
       audio.onended = null;
       audio.onerror = null;
+      audio.ontimeupdate = null;
     };
 
     const resolvedSrc = preloadedStaticUrls.get(url) ?? url;
@@ -625,9 +649,20 @@ function playAudioUrl(
     audio.volume = 1.0;
     audio.playbackRate = rate ? Math.max(0.84, Math.min(1.16, rate)) : 1.0;
 
+    audio.ontimeupdate = () => {
+      if (seq === speakSeq && seq === activeStorySeq && Number.isFinite(audio.duration) && audio.duration > 0) {
+        emitStoryProgress(audio.currentTime / audio.duration);
+      }
+    };
     audio.onended = () => {
       cleanup();
-      if (seq === speakSeq) setMusicDucked(false);
+      if (seq === speakSeq) {
+        if (seq === activeStorySeq) {
+          emitStoryProgress(1);
+          activeStorySeq = null;
+        }
+        setMusicDucked(false);
+      }
       resolve('played');
     };
     audio.onerror = () => {
@@ -804,4 +839,78 @@ export function speakGameIntro(
   const guideId = ACTIVITY_VOICE_GUIDE_IDS[activityId];
   speakSequence([{ clipId: guideId }, firstPrompt], true);
 }
+
+const checkedStoryBlobUrls = new Map<string, string | 'missing'>();
+
+async function resolveRecordedStoryAudioUrl(file: string): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  const url = resolveAppUrl(file);
+  const preloaded = preloadedStaticUrls.get(url);
+  if (preloaded) return preloaded;
+  const cached = checkedStoryBlobUrls.get(url);
+  if (cached === 'missing') return null;
+  if (cached) return cached;
+
+  try {
+    const res = await fetch(url, { cache: 'no-cache' });
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    // Ignore Vite SPA HTML fallback when custom recording has not been placed yet
+    if (!res.ok || (!ct.includes('audio') && !ct.includes('octet-stream'))) {
+      checkedStoryBlobUrls.set(url, 'missing');
+      return null;
+    }
+    const blob = await res.blob();
+    if (blob.size < 256) {
+      checkedStoryBlobUrls.set(url, 'missing');
+      return null;
+    }
+    const blobUrl = URL.createObjectURL(blob);
+    checkedStoryBlobUrls.set(url, blobUrl);
+    return blobUrl;
+  } catch {
+    return null;
+  }
+}
+
+/** Speak a Home Screen friend story: prefers custom recorded MP3 in /audio/voices/, falls back to TTS/speech in character pitch & pace. */
+export function speakFriendStory(story: FriendStory, enabled = true) {
+  if (!enabled || typeof window === 'undefined') return;
+  stopSpeaking();
+  const seq = speakSeq;
+  activeStorySeq = seq;
+  emitStoryProgress(0);
+  void (async () => {
+    const customUrl = await resolveRecordedStoryAudioUrl(story.file);
+    if (seq !== speakSeq) return;
+    if (customUrl) {
+      const res = await playAudioUrl(customUrl, seq);
+      if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
+    }
+
+    const style =
+      story.animalId === 'barnaby' || story.animalId === 'oliver'
+        ? 'cozy'
+        : story.animalId === 'pip'
+          ? 'playful'
+          : 'sunny';
+
+    const controller = new AbortController();
+    activeAbort = controller;
+    const ttsUrl = await fetchTtsAudioUrl(story.text, style, controller.signal);
+    if (activeAbort === controller) {
+      activeAbort = null;
+    }
+    if (seq !== speakSeq) return;
+    if (ttsUrl) {
+      const res = await playAudioUrl(ttsUrl, seq, story.speechRate);
+      if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
+    }
+
+    await speakWithWebSpeechFallback(story.text, seq, {
+      rate: story.speechRate,
+      pitch: story.speechPitch,
+    });
+  })();
+}
+
 

@@ -653,7 +653,7 @@ test('tracingPaths rejects incomplete strokes, verifies all strokes/endpoints, a
 import fs from 'node:fs';
 import path from 'node:path';
 
-test('all 43 pre-recorded voice MP3 files and manifest entries exist in public/audio/voices', () => {
+test('all 51 pre-recorded voice MP3 files and manifest entries exist in public/audio/voices', () => {
   const voicesDir = path.resolve(process.cwd(), 'public', 'audio', 'voices');
   const manifestPath = path.join(voicesDir, 'manifest.json');
   assert.ok(fs.existsSync(manifestPath), 'manifest.json missing');
@@ -673,14 +673,82 @@ test('all 43 pre-recorded voice MP3 files and manifest entries exist in public/a
 });
 
 import { playAnimalBouncySfx } from '../utils/audio';
+import { buildMeadowMusicWavBytes } from '../utils/musicWav';
 
-test('background music defaults ON and bouncy animal friend sfx handles all four animals safely', () => {
+test('background music defaults ON, generates valid audible WAV loop, and bouncy animal friend sfx handles all four animals safely', () => {
   const initial = createInitialProgress();
   assert.equal(initial.musicEnabled, true);
+  assert.equal(initial.voiceEnabled, true);
   assert.equal(parseStoredProgress('{}').musicEnabled, true);
+  assert.equal(parseStoredProgress('{}').voiceEnabled, true);
+
+  const wav = buildMeadowMusicWavBytes();
+  assert.equal(String.fromCharCode(wav[0], wav[1], wav[2], wav[3]), 'RIFF');
+  assert.equal(String.fromCharCode(wav[8], wav[9], wav[10], wav[11]), 'WAVE');
+  assert.ok(wav.length > 1_000_000);
+  // Ensure audio signal has real audible amplitude (not silence)
+  const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
+  let maxSample = 0;
+  for (let off = 44; off < wav.length; off += 20) {
+    const sample = Math.abs(view.getInt16(off, true));
+    if (sample > maxSample) maxSample = sample;
+  }
+  assert.ok(maxSample > 8000, `expected audible WAV amplitude, got ${maxSample}`);
 
   for (const id of ['pip', 'barnaby', 'milo', 'oliver'] as const) {
     playAnimalBouncySfx(true, id);
     playAnimalBouncySfx(false, id);
   }
 });
+
+import {
+  clampStoryFrameIndex,
+  FRIEND_STORIES,
+  getAllFriendStories,
+  pickNextStoryIndex,
+  STORY_ART,
+} from './friendStories';
+
+test('each home-screen animal friend has 2 unique kindness stories with exact filenames, watercolor scenes, and alternating slot selector', () => {
+  const all = getAllFriendStories();
+  assert.equal(all.length, 8);
+  assert.equal(new Set(all.map((s) => s.id)).size, 8);
+  assert.equal(new Set(all.map((s) => s.file)).size, 8);
+
+  const allFrameIds = new Set<string>();
+  for (const story of all) {
+    assert.ok(story.frames.length >= 3 && story.frames.length <= 4, `expected 3-4 frames for ${story.id}`);
+    for (const frame of story.frames) {
+      assert.ok(frame.image.endsWith('.jpg'), `expected watercolor jpg for ${frame.id}`);
+      assert.ok(frame.alt.length > 10, `expected descriptive alt for ${frame.id}`);
+      assert.ok(frame.caption.length > 10, `expected caption for ${frame.id}`);
+      assert.ok(!allFrameIds.has(frame.id), `duplicate frame id ${frame.id}`);
+      allFrameIds.add(frame.id);
+    }
+  }
+
+  for (const assetUrl of Object.values(STORY_ART)) {
+    const relPath = assetUrl.replace(/^\.?\//, '');
+    assert.ok(fs.existsSync(path.resolve(process.cwd(), relPath)), `missing story watercolor art: ${relPath}`);
+  }
+
+  assert.equal(clampStoryFrameIndex(-2, 4), 0);
+  assert.equal(clampStoryFrameIndex(2, 4), 2);
+  assert.equal(clampStoryFrameIndex(9, 4), 3);
+  assert.equal(clampStoryFrameIndex(1, 0), 0);
+
+  for (const id of ['pip', 'barnaby', 'milo', 'oliver'] as const) {
+    const pair = FRIEND_STORIES[id];
+    assert.equal(pair.length, 2);
+    assert.equal(pair[0].slot, 1);
+    assert.equal(pair[1].slot, 2);
+    assert.equal(pair[0].file, `/audio/voices/story_${id}_1.mp3`);
+    assert.equal(pair[1].file, `/audio/voices/story_${id}_2.mp3`);
+    assert.ok(pair[0].text.length > 80 && pair[1].text.length > 80);
+  }
+
+  assert.equal(pickNextStoryIndex(undefined), 0);
+  assert.equal(pickNextStoryIndex(0), 1);
+  assert.equal(pickNextStoryIndex(1), 0);
+});
+

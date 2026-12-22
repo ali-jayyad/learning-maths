@@ -61,6 +61,8 @@ import {
 } from './utils/audio';
 import {
   isMusicRunning,
+  pauseMusicForBackground,
+  prewarmMusic,
   setMusicEnabled,
   tryAutoStartMusic,
   unlockMusic,
@@ -113,8 +115,9 @@ export default function App() {
     document.documentElement.dataset.theme = active.progress.theme;
   }, [store]);
 
-  // Try starting calm meadow music on mount when browser permits autoplay, and unlock on first gesture otherwise
+  // Prewarm meadow music loop & try starting on mount when permitted; unlock cleanly on mobile gestures
   useEffect(() => {
+    prewarmMusic();
     if (getActiveProfile(storeRef.current).progress.musicEnabled && !isMusicRunning()) {
       tryAutoStartMusic();
     }
@@ -126,7 +129,9 @@ export default function App() {
       }
     };
     const handleVisibility = () => {
-      if (
+      if (document.visibilityState === 'hidden') {
+        pauseMusicForBackground();
+      } else if (
         document.visibilityState === 'visible' &&
         getActiveProfile(storeRef.current).progress.musicEnabled &&
         !isMusicRunning()
@@ -389,6 +394,7 @@ export default function App() {
           theme={progress.theme}
           musicEnabled={progress.musicEnabled}
           onToggleMusic={handleToggleMusic}
+          onUnlockMusic={unlockMusic}
           onOpenGrownUps={() => setShowGrownUps(true)}
           onStart={() => {
             unlockMusic();

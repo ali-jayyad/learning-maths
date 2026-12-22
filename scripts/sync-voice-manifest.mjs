@@ -27,7 +27,7 @@ const totalBytes = files.reduce((sum, f) => {
 const payload = {
   generatedAt: new Date().toISOString(),
   savedIds,
-  totalCount: 43,
+  totalCount: Math.max(51, savedIds.length),
   totalBytes,
 };
 

@@ -129,8 +129,26 @@ Played when previewing narrator styles in Grown-Up Corner.
 
 ---
 
+## 8. Home Screen Animal Friend Stories (8 Clips — 2 per Friend)
+
+Played when a child taps **Pip**, **Barnaby**, **Milo**, or **Oliver** at the bottom of the Home screen (tapping a friend again alternates Story 1 <-> Story 2). Save these in `public/audio/voices/` with the exact filenames below.
+
+| Status | Label | Filename | Character & Voice Style | Exact Story Text to Speak |
+| :---: | :--- | :--- | :--- | :--- |
+| Saved | `story_pip_1` | `story_pip_1.mp3` | **Pip Bunny** — bright, cheerful, lively | Hi, I'm Pip! One sunny morning, I saw a tiny ant carrying a heavy crumb across a puddle. I gently laid a clover leaf like a little bridge so she could cross safely. Later, when my ribbon blew into a thorny bush, that little ant and all her friends carried it right back to me! No matter how small you are, a kind heart makes big magic! |
+| Saved | `story_pip_2` | `story_pip_2.mp3` | **Pip Bunny** — playful, warm wonder | Hop, hop, hello! Yesterday I found two sweet, crunchy carrots in the meadow. One was for me, and I could have eaten both, but I spotted little squirrel looking hungry by the fence. When I shared my extra carrot, we laughed together and planted the carrot tops in the soil! Sharing one treat turns into two big smiles every single time! |
+| Saved | `story_barnaby_1` | `story_barnaby_1.mp3` | **Barnaby Bear** — warm, deep, gentle | Hello, friend, I'm Barnaby Bear! Once I was too sleepy to play when tiny Pip tripped near my paws, but I paused and helped him dust off his knees. The very next week, my honey jar got stuck under a narrow log, and small quick Pip squeezed right in to rescue it! Being gentle and helpful always builds the strongest friendships! |
+| Saved | `story_barnaby_2` | `story_barnaby_2.mp3` | **Barnaby Bear** — cozy, calm, caring | Come close, little buddy! When baby duckling lost her way in the tall grass and felt scared, I didn't rush her. I held out my big warm paw, counted five slow steps together with her, and walked her all the way home to the pond. True strength isn't how loud you roar, it's how kindly you help someone feel safe! |
+| Saved | `story_milo_1` | `story_milo_1.mp3` | **Milo Fox** — curious, upbeat, proud | Hey there, I'm Milo Fox! When I first tried building a pebble bridge over the brook, splash, every stone tumbled right into the water! I almost gave up, until Oliver showed me how to line them up from smallest to biggest. On try number four, our bridge stood strong! Every mistake is just a clue teaching your clever brain how to grow! |
+| Saved | `story_milo_2` | `story_milo_2.mp3` | **Milo Fox** — sincere, warm, honest | Yippee, glad to see you! One afternoon I accidentally knocked over Barnaby's berry basket while chasing butterflies. My paws wanted to hide behind a tree, but my heart told me to tell the truth and say I'm sorry. Together we picked fresh berries, twice as many as before! Telling the truth and helping fix a mess makes trust shine even brighter! |
+| Saved | `story_oliver_1` | `story_oliver_1.mp3` | **Oliver Owl** — wise, soft, melodic | Hoo-hoo, welcome little star, I'm Oliver Owl! One misty evening, the meadow birds couldn't find their oak tree in the dark, and I felt too shy to speak up. Then I remembered, each tiny firefly glows a little, and together they light the whole sky! So I lit my lantern and hooted softly to guide them home. Even one gentle voice can light someone's whole way! |
+| Saved | `story_oliver_2` | `story_oliver_2.mp3` | **Oliver Owl** — calm, thoughtful, soothing | Hoo-hoo, hello dear friend! At first I thought Pip hopped too fast and Barnaby walked too slow. Then one quiet morning I stopped and truly listened: Pip's quick hops woke the morning flowers, and Barnaby's steady paws kept everyone safe on steep hills. When we appreciate what makes each friend special, our whole meadow sings together in harmony! |
+
+---
+
 ## Quick Checklist Before Handing Files Back
 
-1. Name each file using its exact **Label** (e.g., `guide_counting.mp3`, `praise_1.mp3`).
+1. Name each file using its exact **Label** (e.g., `guide_counting.mp3`, `story_pip_1.mp3`).
 2. Save as `.mp3` (mono, 24 kHz or 44.1 kHz, 56–128 kbps) — or `.wav`/`.m4a` if you want us to convert them for you.
-3. Once placed into `public/audio/voices/`, run `npm run sync:voices` so `public/audio/voices/manifest.json` registers all 43 clips for offline use.
+3. Place the files into `public/audio/voices/`.
+

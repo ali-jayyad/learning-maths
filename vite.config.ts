@@ -41,7 +41,7 @@ export default defineConfig(() => {
                 {
                   generatedAt: new Date().toISOString(),
                   savedIds,
-                  totalCount: 43,
+                  totalCount: savedIds.length,
                   totalBytes,
                 },
                 null,
