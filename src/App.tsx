@@ -59,7 +59,12 @@ import {
   speakText,
   stopSpeaking,
 } from './utils/audio';
-import { isMusicRunning, setMusicEnabled, unlockMusic } from './utils/music';
+import {
+  isMusicRunning,
+  setMusicEnabled,
+  tryAutoStartMusic,
+  unlockMusic,
+} from './utils/music';
 import { StarIcon, StickerIconSvg } from './components/StorybookArt';
 
 export default function App() {
@@ -108,8 +113,11 @@ export default function App() {
     document.documentElement.dataset.theme = active.progress.theme;
   }, [store]);
 
-  // Unlock calm meadow background music reliably on user interaction (handles click/touchend/keydown & tab resume)
+  // Try starting calm meadow music on mount when browser permits autoplay, and unlock on first gesture otherwise
   useEffect(() => {
+    if (getActiveProfile(storeRef.current).progress.musicEnabled && !isMusicRunning()) {
+      tryAutoStartMusic();
+    }
     const gestureEvents = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
     const handleGesture = () => {
       if (!getActiveProfile(storeRef.current).progress.musicEnabled) return;

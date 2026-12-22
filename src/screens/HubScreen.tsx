@@ -1,8 +1,46 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Award, Volume2 } from 'lucide-react';
-import { ActivityId, ANIMALS, STICKERS, ThemeId, THEMES } from '../game/catalog';
+import { ActivityId, AnimalId, ANIMALS, STICKERS, ThemeId, THEMES } from '../game/catalog';
 import { nextStickerToUnlock, PlayerProgress } from '../game/mathLogic';
 import { StarIcon, StickerIconSvg } from '../components/StorybookArt';
+import { playAnimalBouncySfx } from '../utils/audio';
+
+const HUB_FRIENDS: ReadonlyArray<{
+  id: AnimalId;
+  cheers: readonly string[];
+  cardBg: string;
+  borderHex: string;
+  shadowHex: string;
+}> = [
+  {
+    id: 'pip',
+    cheers: ['Boing! Hop!', 'Yay! Hi pal!'],
+    cardBg: '#FFF4E6',
+    borderHex: '#FDBA74',
+    shadowHex: '#EA580C',
+  },
+  {
+    id: 'barnaby',
+    cheers: ['Bear hug!', 'High five!'],
+    cardBg: '#EBF8FF',
+    borderHex: '#7DD3FC',
+    shadowHex: '#0284C7',
+  },
+  {
+    id: 'milo',
+    cheers: ['Yippee!', 'Zoom, zoom!'],
+    cardBg: '#ECFDF5',
+    borderHex: '#6EE7B7',
+    shadowHex: '#059669',
+  },
+  {
+    id: 'oliver',
+    cheers: ['Hoo-hoo!', 'Flap, flap!'],
+    cardBg: '#F5F3FF',
+    borderHex: '#C4B5FD',
+    shadowHex: '#7C3AED',
+  },
+];
 
 interface HubScreenProps {
   activeName: string;
@@ -242,6 +280,32 @@ export function HubScreen({
     ? Math.min(100, Math.round((progress.stars / nextSticker.unlockStars) * 100))
     : 100;
 
+  const [bounceCounts, setBounceCounts] = useState<Record<AnimalId, number>>({
+    pip: 0,
+    barnaby: 0,
+    milo: 0,
+    oliver: 0,
+  });
+  const [activeCheer, setActiveCheer] = useState<{
+    id: AnimalId;
+    text: string;
+    seq: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!activeCheer) return;
+    const timer = window.setTimeout(() => setActiveCheer(null), 1600);
+    return () => window.clearTimeout(timer);
+  }, [activeCheer]);
+
+  const handleTapFriend = (friend: (typeof HUB_FRIENDS)[number]) => {
+    const nextCount = bounceCounts[friend.id] + 1;
+    setBounceCounts((prev) => ({ ...prev, [friend.id]: nextCount }));
+    const cheer = friend.cheers[(nextCount - 1) % friend.cheers.length];
+    setActiveCheer({ id: friend.id, text: cheer, seq: nextCount });
+    playAnimalBouncySfx(progress.soundEnabled, friend.id);
+  };
+
   return (
     <main className="w-full max-w-6xl mx-auto px-4 sm:px-6 pb-10 pt-2">
       {/* Greeting */}
@@ -277,6 +341,66 @@ export function HubScreen({
           </button>
         </div>
       </div>
+
+      {/* Interactive Animal Friends Row */}
+      <section className="mb-6" aria-label="Tap your animal friends">
+        <div className="flex items-center justify-between mb-2.5">
+          <h2
+            className="font-display font-bold text-base sm:text-lg transition-colors duration-300"
+            style={{ color: 'var(--theme-muted)' }}
+          >
+            Tap a Friend to Bounce &amp; Say Hi!
+          </h2>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+          {HUB_FRIENDS.map((friend) => {
+            const animal = ANIMALS[friend.id];
+            const taps = bounceCounts[friend.id];
+            const cheerShown = activeCheer?.id === friend.id ? activeCheer.text : null;
+            return (
+              <button
+                key={friend.id}
+                type="button"
+                data-testid={`hub-friend-${friend.id}`}
+                data-bounce-count={taps}
+                onClick={() => handleTapFriend(friend)}
+                aria-label={`Bounce ${animal.name} the ${animal.role}`}
+                style={{
+                  backgroundColor: friend.cardBg,
+                  borderColor: friend.borderHex,
+                  boxShadow: `0 5px 0 ${friend.shadowHex}33, 0 8px 16px rgba(74,48,24,0.06)`,
+                }}
+                className="toy-btn relative rounded-3xl border-2 px-3 py-2.5 flex items-center gap-3 text-left cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#F59E0B]"
+              >
+                <div
+                  key={taps}
+                  className={`relative w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-[#FFFDF8] border-3 border-white shadow-sm flex items-center justify-center shrink-0 ${
+                    taps > 0 ? 'anim-bounce-once' : ''
+                  }`}
+                >
+                  <img
+                    src={animal.image}
+                    alt={animal.name}
+                    referrerPolicy="no-referrer"
+                    className="w-[88%] h-[88%] object-contain rounded-full mix-blend-multiply"
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display font-bold text-base sm:text-lg text-[#3A2514] leading-tight">
+                    {animal.name}
+                  </p>
+                  <p
+                    className="text-xs font-extrabold leading-tight mt-0.5"
+                    style={{ color: cheerShown ? friend.shadowHex : '#7A5B3E' }}
+                  >
+                    {cheerShown ?? 'Say hi!'}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Section 1: Hands-On & Time (NEW featured skills) */}
       <section className="mb-6">

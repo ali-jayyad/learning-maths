@@ -129,7 +129,11 @@ class CalmMeadowMusic {
         this.filter.connect(this.masterGain);
         this.masterGain.connect(this.ctx.destination);
         this.ctx.onstatechange = () => {
-          if (this.ctx?.state === 'running' && this.enabled && this.started) {
+          if (this.ctx?.state === 'running' && this.enabled) {
+            if (!this.started) {
+              this.startLoop();
+              return;
+            }
             if (this.nextMeasureTime < this.ctx.currentTime - 0.35) {
               this.nextMeasureTime = this.ctx.currentTime + 0.05;
             }
@@ -287,6 +291,26 @@ class CalmMeadowMusic {
     }
   }
 
+  public tryAutoStart(): boolean {
+    if (!this.enabled) return false;
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    const userActivation =
+      typeof navigator !== 'undefined'
+        ? (
+            navigator as Navigator & {
+              userActivation?: { hasBeenActive?: boolean };
+            }
+          ).userActivation
+        : undefined;
+    if (ctx.state === 'running' || userActivation?.hasBeenActive) {
+      this.hasGesture = true;
+      this.startLoop();
+      return ctx.state === 'running';
+    }
+    return false;
+  }
+
   public unlockFromUserGesture() {
     this.hasGesture = true;
     if (!this.enabled) return;
@@ -329,6 +353,10 @@ const meadowMusic = new CalmMeadowMusic();
 
 export function setMusicEnabled(enabled: boolean) {
   meadowMusic.setEnabled(enabled);
+}
+
+export function tryAutoStartMusic(): boolean {
+  return meadowMusic.tryAutoStart();
 }
 
 export function unlockMusic() {

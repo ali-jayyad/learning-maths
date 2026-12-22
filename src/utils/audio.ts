@@ -3,7 +3,7 @@
 
 import { setMusicDucked } from './music';
 import { resolveAppUrl } from './assetUrl';
-import type { ActivityId } from '../game/catalog';
+import type { ActivityId, AnimalId } from '../game/catalog';
 import {
   ACTIVITY_VOICE_GUIDE_IDS,
   FeedbackKind,
@@ -280,6 +280,40 @@ export function playStickerUnlockSfx(enabled: boolean) {
   notes.forEach((n, i) => {
     playTone(n, 0.32, 'triangle', 0.13, i * 0.09);
   });
+}
+
+export function playAnimalBouncySfx(enabled: boolean, animalId: AnimalId) {
+  if (!enabled) return;
+  switch (animalId) {
+    case 'pip': {
+      // Springy bunny double-boing
+      playTone(340, 0.14, 'sine', 0.17, 0, 720);
+      playTone(490, 0.15, 'triangle', 0.13, 0.08, 940);
+      playTone(980, 0.12, 'sine', 0.09, 0.17, 1180);
+      break;
+    }
+    case 'barnaby': {
+      // Warm cozy bear bass-marimba bounce
+      playTone(196, 0.17, 'sine', 0.2, 0, 310);
+      playTone(293.66, 0.16, 'triangle', 0.14, 0.06, 392);
+      playTone(392, 0.19, 'sine', 0.11, 0.13, 523.25);
+      break;
+    }
+    case 'milo': {
+      // Zippy playful fox yip-boing arpeggio
+      playTone(440, 0.11, 'triangle', 0.15, 0, 660);
+      playTone(587.33, 0.12, 'sine', 0.14, 0.07, 880);
+      playTone(783.99, 0.15, 'triangle', 0.12, 0.14, 1046.5);
+      break;
+    }
+    case 'oliver': {
+      // Bouncy owl whistle hoot-boing
+      playTone(622.25, 0.13, 'sine', 0.15, 0, 740);
+      playTone(523.25, 0.18, 'sine', 0.16, 0.1, 880);
+      playTone(1046.5, 0.14, 'triangle', 0.08, 0.2, 1174.66);
+      break;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

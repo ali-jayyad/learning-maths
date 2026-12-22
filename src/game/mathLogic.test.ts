@@ -672,5 +672,15 @@ test('all 43 pre-recorded voice MP3 files and manifest entries exist in public/a
   }
 });
 
+import { playAnimalBouncySfx } from '../utils/audio';
 
+test('background music defaults ON and bouncy animal friend sfx handles all four animals safely', () => {
+  const initial = createInitialProgress();
+  assert.equal(initial.musicEnabled, true);
+  assert.equal(parseStoredProgress('{}').musicEnabled, true);
 
+  for (const id of ['pip', 'barnaby', 'milo', 'oliver'] as const) {
+    playAnimalBouncySfx(true, id);
+    playAnimalBouncySfx(false, id);
+  }
+});
