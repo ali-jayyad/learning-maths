@@ -11,6 +11,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { formatNextCheckLabel } from '../game/voiceSyncLogic';
+import { VOICE_CLIPS } from '../game/voiceClips';
 import { useOfflineDownloads } from '../hooks/useOfflineDownloads';
 import {
   formatBytes,
@@ -44,8 +45,8 @@ export function OfflineSettingsPanel({ offline }: OfflineSettingsPanelProps) {
     ? Math.min(100, Math.round((snapshot.totalCachedFiles / Math.max(1, snapshot.totalFiles)) * 100))
     : 0;
 
-  const voicesHostedCount = snapshot?.hostedVoiceIds.length ?? voiceSync?.savedCount ?? 6;
-  const voicesTotalCount = snapshot?.totalCatalogVoices ?? voiceSync?.totalCount ?? 43;
+  const voicesHostedCount = snapshot?.hostedVoiceIds.length ?? voiceSync?.savedCount ?? VOICE_CLIPS.length;
+  const voicesTotalCount = snapshot?.totalCatalogVoices ?? voiceSync?.totalCount ?? VOICE_CLIPS.length;
 
   return (
     <div className="space-y-4" data-testid="offline-settings-panel">
@@ -212,19 +213,21 @@ export function OfflineSettingsPanel({ offline }: OfflineSettingsPanelProps) {
           />
         </div>
 
-        <div className="flex items-center gap-1.5 text-xs font-bold text-[#6B5038] mb-2">
-          <Clock className="w-4 h-4 text-[#D97706] shrink-0" />
-          <span>
-            Daily voice quota resets around{' '}
-            <span className="text-[#3A2514]">{formatLocalResetClock()}</span> (midnight Pacific).
-          </span>
-        </div>
+        {voicesHostedCount < voicesTotalCount && (
+          <div className="flex items-center gap-1.5 text-xs font-bold text-[#6B5038] mb-2">
+            <Clock className="w-4 h-4 text-[#D97706] shrink-0" />
+            <span>
+              Daily voice quota resets around{' '}
+              <span className="text-[#3A2514]">{formatLocalResetClock()}</span> (midnight Pacific).
+            </span>
+          </div>
+        )}
 
         {voiceSync ? (
           <>
             <p className="text-xs font-bold text-[#6B5038] mb-3">
               {voiceSync.status === 'complete'
-                ? 'Every friendly voice clip is saved and hosted offline!'
+                ? 'Every friendly voice clip is saved and preloaded for instant offline play!'
                 : voiceSync.status === 'syncing'
                   ? 'Downloading missing voice clips in the background...'
                   : voiceSync.status === 'waiting_quota'

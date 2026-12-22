@@ -59,7 +59,7 @@ import {
   speakText,
   stopSpeaking,
 } from './utils/audio';
-import { setMusicEnabled, unlockMusic } from './utils/music';
+import { isMusicRunning, setMusicEnabled, unlockMusic } from './utils/music';
 import { StarIcon, StickerIconSvg } from './components/StorybookArt';
 
 export default function App() {
@@ -108,16 +108,33 @@ export default function App() {
     document.documentElement.dataset.theme = active.progress.theme;
   }, [store]);
 
-  // Unlock calm meadow background music on the child's first gentle interaction
+  // Unlock calm meadow background music reliably on user interaction (handles click/touchend/keydown & tab resume)
   useEffect(() => {
-    const handleFirstGesture = () => {
-      unlockMusic();
+    const gestureEvents = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
+    const handleGesture = () => {
+      if (!getActiveProfile(storeRef.current).progress.musicEnabled) return;
+      if (!isMusicRunning()) {
+        unlockMusic();
+      }
     };
-    window.addEventListener('pointerdown', handleFirstGesture, { once: true });
-    window.addEventListener('keydown', handleFirstGesture, { once: true });
+    const handleVisibility = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        getActiveProfile(storeRef.current).progress.musicEnabled &&
+        !isMusicRunning()
+      ) {
+        unlockMusic();
+      }
+    };
+    gestureEvents.forEach((evt) => {
+      window.addEventListener(evt, handleGesture, { capture: true, passive: true });
+    });
+    document.addEventListener('visibilitychange', handleVisibility);
     return () => {
-      window.removeEventListener('pointerdown', handleFirstGesture);
-      window.removeEventListener('keydown', handleFirstGesture);
+      gestureEvents.forEach((evt) => {
+        window.removeEventListener(evt, handleGesture, { capture: true });
+      });
+      document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, []);
 
@@ -212,12 +229,13 @@ export default function App() {
   };
 
   const handleToggleMusic = () => {
-    updateProgress((prev) => {
-      const nextMusic = !prev.musicEnabled;
-      setMusicEnabled(nextMusic);
-      if (nextMusic) unlockMusic();
-      return { ...prev, musicEnabled: nextMusic };
-    });
+    const currentMusic = getActiveProfile(storeRef.current).progress.musicEnabled;
+    const nextMusic = !currentMusic;
+    setMusicEnabled(nextMusic);
+    if (nextMusic) {
+      unlockMusic();
+    }
+    updateProgress((prev) => ({ ...prev, musicEnabled: !prev.musicEnabled }));
   };
 
   const handleChangeVoiceStyle = (style: VoiceStyle) => {

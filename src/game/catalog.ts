@@ -88,6 +88,162 @@ export interface CustomStickerItem {
 
 export const MAX_CUSTOM_STICKERS = 8;
 
+export type NatureStickerIcon =
+  | 'oakTree'
+  | 'pineTree'
+  | 'bluebird'
+  | 'robin'
+  | 'honeybee'
+  | 'ladybug'
+  | 'caterpillar'
+  | 'snail'
+  | 'dragonfly'
+  | 'sunflower'
+  | 'clover';
+
+export type ExtraStickerItem =
+  | {
+      id: string;
+      name: string;
+      category: 'character';
+      animalId: AnimalId;
+      bgHex: string;
+      borderHex: string;
+    }
+  | {
+      id: string;
+      name: string;
+      category: 'nature';
+      natureIcon: NatureStickerIcon;
+      bgHex: string;
+      borderHex: string;
+    };
+
+export const EXTRA_STICKERS: ExtraStickerItem[] = [
+  // Game Character Friends
+  {
+    id: 'kit-pip',
+    name: 'Pip Bunny',
+    category: 'character',
+    animalId: 'pip',
+    bgHex: '#FFF1E2',
+    borderHex: '#F97316',
+  },
+  {
+    id: 'kit-barnaby',
+    name: 'Barnaby Bear',
+    category: 'character',
+    animalId: 'barnaby',
+    bgHex: '#E6F6FF',
+    borderHex: '#0EA5E9',
+  },
+  {
+    id: 'kit-milo',
+    name: 'Milo Fox',
+    category: 'character',
+    animalId: 'milo',
+    bgHex: '#E6FAF2',
+    borderHex: '#10B981',
+  },
+  {
+    id: 'kit-oliver',
+    name: 'Oliver Owl',
+    category: 'character',
+    animalId: 'oliver',
+    bgHex: '#F2ECFF',
+    borderHex: '#8B5CF6',
+  },
+  // Nature Stickers: Trees, Birds, Honeybee, Bugs & Meadow Plants
+  {
+    id: 'kit-oak-tree',
+    name: 'Oak Tree',
+    category: 'nature',
+    natureIcon: 'oakTree',
+    bgHex: '#DCFCE7',
+    borderHex: '#22C55E',
+  },
+  {
+    id: 'kit-pine-tree',
+    name: 'Pine Tree',
+    category: 'nature',
+    natureIcon: 'pineTree',
+    bgHex: '#D1FAE5',
+    borderHex: '#10B981',
+  },
+  {
+    id: 'kit-bluebird',
+    name: 'Bluebird',
+    category: 'nature',
+    natureIcon: 'bluebird',
+    bgHex: '#E0F2FE',
+    borderHex: '#38BDF8',
+  },
+  {
+    id: 'kit-robin',
+    name: 'Songbird',
+    category: 'nature',
+    natureIcon: 'robin',
+    bgHex: '#FFEDD5',
+    borderHex: '#FB923C',
+  },
+  {
+    id: 'kit-honeybee',
+    name: 'Honeybee',
+    category: 'nature',
+    natureIcon: 'honeybee',
+    bgHex: '#FEF9C3',
+    borderHex: '#EAB308',
+  },
+  {
+    id: 'kit-ladybug',
+    name: 'Ladybug',
+    category: 'nature',
+    natureIcon: 'ladybug',
+    bgHex: '#FFE4E6',
+    borderHex: '#F43F5E',
+  },
+  {
+    id: 'kit-caterpillar',
+    name: 'Wiggly Bug',
+    category: 'nature',
+    natureIcon: 'caterpillar',
+    bgHex: '#ECFCCB',
+    borderHex: '#84CC16',
+  },
+  {
+    id: 'kit-snail',
+    name: 'Garden Snail',
+    category: 'nature',
+    natureIcon: 'snail',
+    bgHex: '#FEF3C7',
+    borderHex: '#D97706',
+  },
+  {
+    id: 'kit-dragonfly',
+    name: 'Dragonfly',
+    category: 'nature',
+    natureIcon: 'dragonfly',
+    bgHex: '#CCFBF1',
+    borderHex: '#14B8A6',
+  },
+  {
+    id: 'kit-sunflower',
+    name: 'Sunflower',
+    category: 'nature',
+    natureIcon: 'sunflower',
+    bgHex: '#FEF3C7',
+    borderHex: '#F59E0B',
+  },
+  {
+    id: 'kit-clover',
+    name: 'Clover Patch',
+    category: 'nature',
+    natureIcon: 'clover',
+    bgHex: '#DCFCE7',
+    borderHex: '#16A34A',
+  },
+];
+
 export interface BadgeItem {
   id: string;
   name: string;

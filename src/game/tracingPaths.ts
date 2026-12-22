@@ -100,9 +100,12 @@ export const NUMBER_TRACE_PATHS: Record<number, NumberTraceDefinition> = {
       buildPolyline([
         { x: 66, y: 20 },
         { x: 36, y: 20 },
-        { x: 34, y: 48 },
+        { x: 36, y: 50 },
       ]),
-      sampleArc(48, 64, 19, 19, 235, 505, 14),
+      [
+        { x: 36, y: 50 },
+        ...sampleArc(49, 65, 18, 18, 224, 505, 14),
+      ],
     ],
     hint: 'Go left across the top, drop down, then make a big round belly!',
   },
@@ -110,8 +113,9 @@ export const NUMBER_TRACE_PATHS: Record<number, NumberTraceDefinition> = {
     digit: 6,
     strokes: [
       [
-        ...sampleArc(54, 48, 22, 30, 300, 180, 12),
-        ...sampleArc(50, 65, 19, 18, 180, 540, 16).slice(1),
+        ...sampleArc(52, 48, 20, 29, 305, 180, 12),
+        ...sampleSegment({ x: 32, y: 48 }, { x: 32, y: 65 }, 4).slice(1),
+        ...sampleArc(50, 65, 18, 17, 180, 540, 16).slice(1),
       ],
     ],
     hint: 'Slide down and curve into a cozy round loop at the bottom!',
@@ -132,9 +136,9 @@ export const NUMBER_TRACE_PATHS: Record<number, NumberTraceDefinition> = {
     strokes: [
       [
         ...sampleArc(50, 34, 16, 15, 270, 90, 10),
-        ...sampleArc(50, 66, 19, 17, 270, 90, 10).slice(1),
+        ...sampleArc(50, 66, 19, 17, 270, 450, 10).slice(1),
         ...sampleArc(50, 66, 19, 17, 90, 270, 10).slice(1),
-        ...sampleArc(50, 34, 16, 15, 90, 270, 10).slice(1),
+        ...sampleArc(50, 34, 16, 15, 90, -90, 10).slice(1),
       ],
     ],
     hint: 'Make a wiggly S down, then loop right back up to the top star!',
@@ -153,13 +157,34 @@ export const NUMBER_TRACE_PATHS: Record<number, NumberTraceDefinition> = {
     digit: 10,
     strokes: [
       sampleSegment({ x: 26, y: 20 }, { x: 26, y: 82 }, 10),
-      sampleArc(62, 51, 20, 30, 270, 630, 18),
+      sampleArc(62, 51, 20, 30, 270, -90, 18),
     ],
     hint: 'First draw a tall 1, then trace a big happy oval 0 next to it!',
   },
 };
 
-export const TRACE_PASS_THRESHOLD = 0.72;
+export const TRACE_PASS_THRESHOLD = 0.88;
+export const TRACE_STROKE_THRESHOLD = 0.82;
+export const TRACE_TOLERANCE = 8.5;
+export const TRACE_ENDPOINT_TOLERANCE = 7.0;
+export const TRACE_ON_PATH_TOLERANCE = 9.5;
+export const TRACE_MIN_PRECISION = 0.74;
+export const TRACE_MIN_TANGENT_DOT = 0.38;
+
+export type TracingStage = 'guided' | 'independent';
+
+export function resolveTracingStage(params: {
+  difficulty: 'easy' | 'medium';
+  mode: 'quiz' | 'practice';
+  step: number;
+  practiceDigit: number;
+}): TracingStage {
+  if (params.mode === 'quiz') {
+    if (params.difficulty === 'medium') return 'independent';
+    return params.step <= 3 ? 'guided' : 'independent';
+  }
+  return params.practiceDigit <= 5 ? 'guided' : 'independent';
+}
 
 export function flattenStrokePoints(def: NumberTraceDefinition): TracePoint[] {
   return def.strokes.flat();
@@ -175,26 +200,348 @@ export function strokeToSvgPath(points: readonly TracePoint[]): string {
     .join(' ');
 }
 
+interface DirectedPoint extends TracePoint {
+  dx: number;
+  dy: number;
+  hasDir: boolean;
+}
+
+function splitAndResampleStrokes(
+  input: readonly TracePoint[] | readonly (readonly TracePoint[])[],
+  spacing = 2.6
+): DirectedPoint[] {
+  if (input.length === 0) return [];
+  const rawStrokes: TracePoint[][] = Array.isArray(input[0])
+    ? (input as readonly (readonly TracePoint[])[]).map((s) => [...s])
+    : (() => {
+        const flat = input as readonly TracePoint[];
+        const groups: TracePoint[][] = [];
+        let curr: TracePoint[] = [];
+        for (const pt of flat) {
+          const prev = curr[curr.length - 1];
+          if (prev && Math.hypot(pt.x - prev.x, pt.y - prev.y) > 18) {
+            if (curr.length > 0) groups.push(curr);
+            curr = [pt];
+          } else {
+            curr.push(pt);
+          }
+        }
+        if (curr.length > 0) groups.push(curr);
+        return groups;
+      })();
+
+  const out: DirectedPoint[] = [];
+  for (const stroke of rawStrokes) {
+    if (stroke.length === 0) continue;
+    const dense: TracePoint[] = [stroke[0]];
+    for (let i = 1; i < stroke.length; i++) {
+      const a = stroke[i - 1];
+      const b = stroke[i];
+      const dist = Math.hypot(b.x - a.x, b.y - a.y);
+      const steps = Math.max(1, Math.ceil(dist / spacing));
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        dense.push({
+          x: a.x + (b.x - a.x) * t,
+          y: a.y + (b.y - a.y) * t,
+        });
+      }
+    }
+
+    for (let i = 0; i < dense.length; i++) {
+      const a = dense[Math.max(0, i - 2)];
+      const b = dense[Math.min(dense.length - 1, i + 2)];
+      const vx = b.x - a.x;
+      const vy = b.y - a.y;
+      const mag = Math.hypot(vx, vy);
+      out.push({
+        x: dense[i].x,
+        y: dense[i].y,
+        dx: mag >= 1.8 ? vx / mag : 0,
+        dy: mag >= 1.8 ? vy / mag : 0,
+        hasDir: mag >= 1.8,
+      });
+    }
+  }
+  return out;
+}
+
+function buildTargetDirectedPoints(stroke: readonly TracePoint[]): DirectedPoint[] {
+  return stroke.map((pt, i) => {
+    const a = stroke[Math.max(0, i - 1)];
+    const b = stroke[Math.min(stroke.length - 1, i + 1)];
+    const vx = b.x - a.x;
+    const vy = b.y - a.y;
+    const mag = Math.hypot(vx, vy);
+    return {
+      x: pt.x,
+      y: pt.y,
+      dx: mag > 0.01 ? vx / mag : 0,
+      dy: mag > 0.01 ? vy / mag : 0,
+      hasDir: mag > 0.01,
+    };
+  });
+}
+
+function hasPointNear(
+  target: TracePoint,
+  drawnPoints: readonly TracePoint[],
+  tolerance: number
+): boolean {
+  const tolSq = tolerance * tolerance;
+  for (const dp of drawnPoints) {
+    const dx = target.x - dp.x;
+    const dy = target.y - dp.y;
+    if (dx * dx + dy * dy <= tolSq) return true;
+  }
+  return false;
+}
+
+function hasAlignedPointNear(
+  target: DirectedPoint,
+  drawnPoints: readonly DirectedPoint[],
+  tolerance: number,
+  minTangentDot = TRACE_MIN_TANGENT_DOT
+): boolean {
+  const tolSq = tolerance * tolerance;
+  for (const dp of drawnPoints) {
+    const dx = target.x - dp.x;
+    const dy = target.y - dp.y;
+    if (dx * dx + dy * dy > tolSq) continue;
+    if (!target.hasDir || !dp.hasDir) return true;
+    const dot = Math.abs(target.dx * dp.dx + target.dy * dp.dy);
+    if (dot >= minTangentDot) return true;
+  }
+  return false;
+}
+
 export function computeTraceCoverage(
   targetPoints: readonly TracePoint[],
   drawnPoints: readonly TracePoint[],
-  tolerance = 11.5
+  tolerance = TRACE_TOLERANCE
 ): number {
   if (targetPoints.length === 0) return 1;
   if (drawnPoints.length === 0) return 0;
-  const tolSq = tolerance * tolerance;
   let covered = 0;
   for (const tp of targetPoints) {
-    let hit = false;
-    for (const dp of drawnPoints) {
-      const dx = tp.x - dp.x;
-      const dy = tp.y - dp.y;
-      if (dx * dx + dy * dy <= tolSq) {
-        hit = true;
-        break;
-      }
+    if (hasPointNear(tp, drawnPoints, tolerance)) {
+      covered += 1;
     }
-    if (hit) covered += 1;
   }
   return covered / targetPoints.length;
+}
+
+export interface TraceEvaluation {
+  overallCoverage: number;
+  strokeCoverages: number[];
+  onPathRatio: number;
+  isOffPath: boolean;
+  allStrokesCovered: boolean;
+  allEndpointsCovered: boolean;
+  isComplete: boolean;
+  displayPercent: number;
+}
+
+export function evaluateTraceProgress(
+  def: NumberTraceDefinition,
+  drawnInput: readonly TracePoint[] | readonly (readonly TracePoint[])[],
+  tolerance = TRACE_TOLERANCE,
+  endpointTolerance = TRACE_ENDPOINT_TOLERANCE
+): TraceEvaluation {
+  const drawnPoints = splitAndResampleStrokes(drawnInput);
+  const targetStrokesDirected = def.strokes.map(buildTargetDirectedPoints);
+  const allTargetsDirected = targetStrokesDirected.flat();
+
+  if (allTargetsDirected.length === 0 || drawnPoints.length === 0) {
+    return {
+      overallCoverage: 0,
+      strokeCoverages: def.strokes.map(() => 0),
+      onPathRatio: 1,
+      isOffPath: false,
+      allStrokesCovered: false,
+      allEndpointsCovered: false,
+      isComplete: false,
+      displayPercent: 0,
+    };
+  }
+
+  const strokeCoverages = targetStrokesDirected.map((st) => {
+    if (st.length === 0) return 1;
+    let hit = 0;
+    for (const tp of st) {
+      if (hasAlignedPointNear(tp, drawnPoints, tolerance)) {
+        hit += 1;
+      }
+    }
+    return hit / st.length;
+  });
+
+  const totalHits = targetStrokesDirected.reduce((sum, st, idx) => {
+    return sum + Math.round(strokeCoverages[idx] * st.length);
+  }, 0);
+  const overallCoverage = totalHits / allTargetsDirected.length;
+
+  let onPathCount = 0;
+  for (const dp of drawnPoints) {
+    if (hasPointNear(dp, allTargetsDirected, TRACE_ON_PATH_TOLERANCE)) {
+      onPathCount += 1;
+    }
+  }
+  const onPathRatio = onPathCount / drawnPoints.length;
+  const isOffPath = drawnPoints.length >= 10 && onPathRatio < TRACE_MIN_PRECISION;
+
+  const allStrokesCovered =
+    strokeCoverages.length > 0 &&
+    strokeCoverages.every((c) => c >= TRACE_STROKE_THRESHOLD);
+
+  const allEndpointsCovered = def.strokes.every((st) => {
+    if (st.length === 0) return true;
+    const start = st[0];
+    const end = st[st.length - 1];
+    return (
+      hasPointNear(start, drawnPoints, endpointTolerance) &&
+      hasPointNear(end, drawnPoints, endpointTolerance)
+    );
+  });
+
+  const isComplete =
+    drawnPoints.length >= 6 &&
+    overallCoverage >= TRACE_PASS_THRESHOLD &&
+    allStrokesCovered &&
+    allEndpointsCovered &&
+    !isOffPath;
+
+  const precisionScale = onPathRatio >= TRACE_MIN_PRECISION ? 1 : Math.max(0.25, onPathRatio / TRACE_MIN_PRECISION);
+  const rawPct = Math.round(((overallCoverage * precisionScale) / TRACE_PASS_THRESHOLD) * 100);
+  const displayPercent = isComplete ? 100 : Math.min(94, rawPct);
+
+  return {
+    overallCoverage,
+    strokeCoverages,
+    onPathRatio,
+    isOffPath,
+    allStrokesCovered,
+    allEndpointsCovered,
+    isComplete,
+    displayPercent,
+  };
+}
+
+export interface DirectionMarker {
+  x: number;
+  y: number;
+  angleDeg: number;
+}
+
+export function getStrokeDirectionMarkers(
+  stroke: readonly TracePoint[],
+  fractions: readonly number[] = [0.32, 0.68]
+): DirectionMarker[] {
+  if (stroke.length < 3) return [];
+  return fractions.map((frac) => {
+    const idx = Math.max(
+      1,
+      Math.min(stroke.length - 2, Math.round((stroke.length - 1) * frac))
+    );
+    const prev = stroke[idx - 1];
+    const next = stroke[idx + 1];
+    const angleDeg = (Math.atan2(next.y - prev.y, next.x - prev.x) * 180) / Math.PI;
+    return {
+      x: stroke[idx].x,
+      y: stroke[idx].y,
+      angleDeg,
+    };
+  });
+}
+
+export interface GhostAnimationFrame {
+  cursor: TracePoint | null;
+  activeStrokeIndex: number;
+  completedStrokes: TracePoint[][];
+  activeTrail: TracePoint[];
+  phase: 'drawing' | 'lift' | 'pause';
+  totalCycleMs: number;
+}
+
+const GHOST_MS_PER_STROKE = 1450;
+const GHOST_LIFT_PAUSE_MS = 420;
+const GHOST_END_PAUSE_MS = 950;
+
+export function getGhostAnimationCycleMs(def: NumberTraceDefinition): number {
+  const n = Math.max(1, def.strokes.length);
+  return n * GHOST_MS_PER_STROKE + (n - 1) * GHOST_LIFT_PAUSE_MS + GHOST_END_PAUSE_MS;
+}
+
+export function sampleGhostAnimation(
+  def: NumberTraceDefinition,
+  elapsedMs: number
+): GhostAnimationFrame {
+  const totalCycleMs = getGhostAnimationCycleMs(def);
+  const strokes = def.strokes;
+  if (strokes.length === 0) {
+    return {
+      cursor: null,
+      activeStrokeIndex: 0,
+      completedStrokes: [],
+      activeTrail: [],
+      phase: 'pause',
+      totalCycleMs,
+    };
+  }
+
+  const tCycle = ((elapsedMs % totalCycleMs) + totalCycleMs) % totalCycleMs;
+  const completedStrokes: TracePoint[][] = [];
+  let cursorMs = 0;
+
+  for (let i = 0; i < strokes.length; i++) {
+    const st = strokes[i];
+    const drawEnd = cursorMs + GHOST_MS_PER_STROKE;
+    if (tCycle <= drawEnd && st.length > 0) {
+      const progress = Math.max(0, Math.min(1, (tCycle - cursorMs) / GHOST_MS_PER_STROKE));
+      const exactIdx = progress * (st.length - 1);
+      const lo = Math.floor(exactIdx);
+      const hi = Math.min(st.length - 1, lo + 1);
+      const frac = exactIdx - lo;
+      const interp: TracePoint = {
+        x: Math.round((st[lo].x + (st[hi].x - st[lo].x) * frac) * 10) / 10,
+        y: Math.round((st[lo].y + (st[hi].y - st[lo].y) * frac) * 10) / 10,
+      };
+      const activeTrail = [...st.slice(0, lo + 1), interp];
+      return {
+        cursor: interp,
+        activeStrokeIndex: i,
+        completedStrokes,
+        activeTrail,
+        phase: 'drawing',
+        totalCycleMs,
+      };
+    }
+
+    completedStrokes.push(st);
+    cursorMs = drawEnd;
+
+    if (i < strokes.length - 1) {
+      const liftEnd = cursorMs + GHOST_LIFT_PAUSE_MS;
+      if (tCycle <= liftEnd) {
+        return {
+          cursor: strokes[i + 1][0] ?? null,
+          activeStrokeIndex: i + 1,
+          completedStrokes,
+          activeTrail: [],
+          phase: 'lift',
+          totalCycleMs,
+        };
+      }
+      cursorMs = liftEnd;
+    }
+  }
+
+  return {
+    cursor: null,
+    activeStrokeIndex: strokes.length - 1,
+    completedStrokes,
+    activeTrail: [],
+    phase: 'pause',
+    totalCycleMs,
+  };
 }

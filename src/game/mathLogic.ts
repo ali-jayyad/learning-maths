@@ -2,6 +2,7 @@ import {
   ActivityId,
   BADGES,
   CustomStickerItem,
+  EXTRA_STICKERS,
   ItemKind,
   MAX_CUSTOM_STICKERS,
   NUMBER_WORDS,
@@ -848,8 +849,9 @@ export function toggleStickerPlacement(
   rng: RngFn = Math.random
 ): PlayerProgress {
   const isBuiltInUnlocked = current.unlockedStickerIds.includes(stickerId);
+  const isExtraSticker = EXTRA_STICKERS.some((s) => s.id === stickerId);
   const isCustomSticker = current.customStickers.some((s) => s.id === stickerId);
-  if (!isBuiltInUnlocked && !isCustomSticker) {
+  if (!isBuiltInUnlocked && !isExtraSticker && !isCustomSticker) {
     return current;
   }
   const exists = current.placedStickers.some((p) => p.id === stickerId);

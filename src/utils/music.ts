@@ -1,8 +1,8 @@
 // Calm, gentle procedural meadow music box & warm pad background music
 // Designed to soothe and delight 5-year-old learners without overpowering voice narration.
 
-const BASE_MUSIC_GAIN = 0.14;
-const DUCKED_MULTIPLIER = 0.28;
+const BASE_MUSIC_GAIN = 0.28;
+const DUCKED_MULTIPLIER = 0.35;
 
 // Gentle C-major / F-major / Am7 / G6 lullaby meadow progression
 const CHORDS: ReadonlyArray<{
@@ -128,6 +128,15 @@ class CalmMeadowMusic {
 
         this.filter.connect(this.masterGain);
         this.masterGain.connect(this.ctx.destination);
+        this.ctx.onstatechange = () => {
+          if (this.ctx?.state === 'running' && this.enabled && this.started) {
+            if (this.nextMeasureTime < this.ctx.currentTime - 0.35) {
+              this.nextMeasureTime = this.ctx.currentTime + 0.05;
+            }
+            this.tick();
+            this.applyGainSmooth(0.18);
+          }
+        };
       } catch {
         return null;
       }
@@ -140,7 +149,7 @@ class CalmMeadowMusic {
     return this.ducked ? BASE_MUSIC_GAIN * DUCKED_MULTIPLIER : BASE_MUSIC_GAIN;
   }
 
-  private applyGainSmooth(timeConstant = 0.35) {
+  private applyGainSmooth(timeConstant = 0.25) {
     if (!this.ctx || !this.masterGain) return;
     const now = this.ctx.currentTime;
     this.masterGain.gain.cancelScheduledValues(now);
@@ -212,18 +221,21 @@ class CalmMeadowMusic {
     // Soft harp-like broken chord pulse
     chord.arp.forEach((freq, idx) => {
       const noteTime = startTime + idx * BEAT_SECONDS * 0.95 + 0.12;
-      this.scheduleKalimba(freq, noteTime, 1.4, 0.065);
+      this.scheduleKalimba(freq, noteTime, 1.4, 0.075);
     });
 
     // Gentle music-box melody singing on top
     chord.melody.forEach((note) => {
       const noteTime = startTime + note.beat * BEAT_SECONDS;
-      this.scheduleKalimba(note.freq, noteTime, note.dur * BEAT_SECONDS, 0.125);
+      this.scheduleKalimba(note.freq, noteTime, note.dur * BEAT_SECONDS, 0.145);
     });
   }
 
   private tick = () => {
     if (!this.enabled || !this.ctx || this.ctx.state !== 'running') return;
+    if (this.nextMeasureTime < this.ctx.currentTime - 0.35) {
+      this.nextMeasureTime = this.ctx.currentTime + 0.05;
+    }
     const lookAhead = 1.6;
     while (this.nextMeasureTime < this.ctx.currentTime + lookAhead) {
       this.scheduleMeasure(this.nextMeasureTime);
@@ -234,29 +246,40 @@ class CalmMeadowMusic {
   private startLoop() {
     const ctx = this.ensureContext();
     if (!ctx) return;
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {
-        // Autoplay locked until next user interaction
-      });
-    }
     if (!this.started) {
       this.started = true;
-      this.nextMeasureTime = ctx.currentTime + 0.08;
-      this.tick();
+      this.nextMeasureTime = ctx.currentTime + 0.05;
       if (this.schedulerTimer === null && typeof window !== 'undefined') {
         this.schedulerTimer = window.setInterval(this.tick, 600);
       }
-    } else if (this.nextMeasureTime < ctx.currentTime) {
-      this.nextMeasureTime = ctx.currentTime + 0.08;
-      this.tick();
+    } else if (this.nextMeasureTime < ctx.currentTime - 0.35) {
+      this.nextMeasureTime = ctx.currentTime + 0.05;
     }
-    this.applyGainSmooth(0.5);
+
+    if (ctx.state === 'suspended') {
+      ctx
+        .resume()
+        .then(() => {
+          if (!this.enabled || ctx.state !== 'running') return;
+          if (this.nextMeasureTime < ctx.currentTime - 0.35) {
+            this.nextMeasureTime = ctx.currentTime + 0.05;
+          }
+          this.tick();
+          this.applyGainSmooth(0.18);
+        })
+        .catch(() => {
+          // Autoplay locked until next valid user interaction
+        });
+    } else {
+      this.tick();
+      this.applyGainSmooth(0.18);
+    }
   }
 
   public setEnabled(enabled: boolean) {
     this.enabled = enabled;
     if (!enabled) {
-      this.applyGainSmooth(0.22);
+      this.applyGainSmooth(0.15);
       return;
     }
     if (this.hasGesture) {
@@ -273,7 +296,23 @@ class CalmMeadowMusic {
   public setDucked(ducked: boolean) {
     if (this.ducked === ducked) return;
     this.ducked = ducked;
-    this.applyGainSmooth(ducked ? 0.12 : 0.45);
+    this.applyGainSmooth(ducked ? 0.12 : 0.35);
+  }
+
+  public isRunning(): boolean {
+    return this.enabled && this.started && this.ctx?.state === 'running';
+  }
+
+  public getDebugState() {
+    return {
+      enabled: this.enabled,
+      started: this.started,
+      hasGesture: this.hasGesture,
+      ducked: this.ducked,
+      ctxState: this.ctx?.state ?? 'uninitialized',
+      measureIndex: this.measureIndex,
+      targetGain: this.targetGain(),
+    };
   }
 
   public stop() {
@@ -302,4 +341,12 @@ export function setMusicDucked(ducked: boolean) {
 
 export function stopMusic() {
   meadowMusic.stop();
+}
+
+export function isMusicRunning(): boolean {
+  return meadowMusic.isRunning();
+}
+
+export function getMusicDebugState() {
+  return meadowMusic.getDebugState();
 }

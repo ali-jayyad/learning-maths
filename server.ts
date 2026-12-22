@@ -760,7 +760,15 @@ async function startServer() {
     console.log(`Sunny Paws Math server listening on http://localhost:${PORT}`);
     // Gently check for missing pre-saved voice clips after startup (honors saved quota cooldown)
     const state = getCurrentVoiceSyncState();
-    if (state.autoEnabled && state.missingIds.length > 0 && process.env.GEMINI_API_KEY) {
+    if (state.missingIds.length === 0) {
+      if (syncMeta.status !== 'complete' || syncMeta.nextCheckAt !== null || syncMeta.lastError !== null) {
+        syncMeta.status = 'complete';
+        syncMeta.nextCheckAt = null;
+        syncMeta.lastError = null;
+        saveSyncMeta();
+      }
+      console.log(`[VoiceSync] All ${state.savedCount}/${state.totalCount} voice clips are saved and ready offline.`);
+    } else if (state.autoEnabled && process.env.GEMINI_API_KEY) {
       const waitMs =
         state.nextCheckAt && state.nextCheckAt > Date.now()
           ? state.nextCheckAt - Date.now()

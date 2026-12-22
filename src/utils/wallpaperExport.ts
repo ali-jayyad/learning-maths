@@ -1,6 +1,14 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ASSETS, STICKERS, ThemeId, THEMES } from '../game/catalog';
+import {
+  ANIMALS,
+  ASSETS,
+  EXTRA_STICKERS,
+  NatureStickerIcon,
+  STICKERS,
+  ThemeId,
+  THEMES,
+} from '../game/catalog';
 import { PlayerProgress } from '../game/mathLogic';
 import {
   computeCoverCrop,
@@ -8,7 +16,7 @@ import {
   resolveWallpaperSpec,
   WallpaperFormatId,
 } from '../game/stickerBookLogic';
-import { StickerIconSvg } from '../components/StorybookArt';
+import { NatureStickerSvg, StickerIconSvg } from '../components/StorybookArt';
 
 function loadImageUrl(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -27,6 +35,20 @@ function builtInStickerToSvgImage(
     React.createElement(StickerIconSvg, { icon, className: 'w-64 h-64' })
   );
   // Ensure explicit xmlns & size so Chromium Canvas draws the inline SVG crisply
+  const normalized = markup.replace(
+    '<svg ',
+    '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" '
+  );
+  const encoded = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(normalized)}`;
+  return loadImageUrl(encoded);
+}
+
+function natureStickerToSvgImage(
+  icon: NatureStickerIcon
+): Promise<HTMLImageElement> {
+  const markup = renderToStaticMarkup(
+    React.createElement(NatureStickerSvg, { icon, className: 'w-64 h-64' })
+  );
   const normalized = markup.replace(
     '<svg ',
     '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" '
@@ -140,6 +162,57 @@ export async function exportStickerBookWallpaper({
       } catch {
         // Skip broken custom sticker gracefully
       }
+      continue;
+    }
+
+    const extra = EXTRA_STICKERS.find((s) => s.id === placed.id);
+    if (extra) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate((placed.rotation * Math.PI) / 180);
+
+      const radius = diameter / 2;
+      const borderWidth = Math.max(5, Math.round(diameter * 0.065));
+      ctx.save();
+      ctx.shadowColor = 'rgba(74, 48, 24, 0.22)';
+      ctx.shadowBlur = Math.round(diameter * 0.14);
+      ctx.shadowOffsetY = Math.round(diameter * 0.06);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.fillStyle = extra.category === 'character' ? '#FFFDF8' : extra.bgHex;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, 0, Math.PI * 2);
+      ctx.lineWidth = borderWidth;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+
+      if (extra.category === 'character') {
+        try {
+          const charImg = await loadImageUrl(ANIMALS[extra.animalId].image);
+          const innerR = Math.max(10, radius - borderWidth * 0.45);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(0, 0, innerR, 0, Math.PI * 2);
+          ctx.clip();
+          const drawSize = innerR * 1.95;
+          ctx.drawImage(charImg, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+          ctx.restore();
+        } catch {
+          // Ignore individual character image load failure
+        }
+      } else {
+        try {
+          const iconImg = await natureStickerToSvgImage(extra.natureIcon);
+          const iconSize = diameter * 0.72;
+          ctx.drawImage(iconImg, -iconSize / 2, -iconSize / 2, iconSize, iconSize);
+        } catch {
+          // Ignore individual SVG rasterize failure
+        }
+      }
+      ctx.restore();
       continue;
     }
 

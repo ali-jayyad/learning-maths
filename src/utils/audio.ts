@@ -10,21 +10,15 @@ import {
   findPresavedVoiceClip,
   getVoiceClipById,
   pickFeedbackClip,
+  VOICE_CLIPS,
 } from '../game/voiceClips';
 
 export type VoiceStyle = 'sunny' | 'playful' | 'cozy';
 
-// Seeded with clips confirmed present in /public/audio/voices/ so they play immediately with zero 404s.
-const savedVoiceIds = new Set<string>([
-  'num_0',
-  'num_1',
-  'num_2',
-  'num_3',
-  'sample_sunny',
-  'ui_hub_welcome',
-]);
+// All 43 voice clips are bundled in /public/audio/voices/ and preloaded into memory on startup.
+const savedVoiceIds = new Set<string>(VOICE_CLIPS.map((clip) => clip.id));
 let manifestLoaded = false;
-let manifestTotalCount = 43;
+let manifestTotalCount = VOICE_CLIPS.length;
 let manifestRefreshTimer: number | null = null;
 let manifestListenersAttached = false;
 // On GitHub Pages (static host), /api/* endpoints do not exist; detect once and stay 100% static.
@@ -90,6 +84,7 @@ export function loadSavedVoiceManifest(): void {
   if (typeof window === 'undefined' || manifestLoaded) return;
   manifestLoaded = true;
   void refreshSavedVoiceManifest();
+  scheduleVoicePreload();
 
   if (!manifestListenersAttached) {
     manifestListenersAttached = true;
@@ -305,7 +300,68 @@ let fallbackSpeechTimer: number | null = null;
 
 const MAX_CLIENT_AUDIO_CACHE = 180;
 const audioUrlCache = new Map<string, string>();
+const preloadedStaticUrls = new Map<string, string>();
 const inflightFetches = new Map<string, Promise<string | null>>();
+let preloadPromise: Promise<number> | null = null;
+
+export function getPreloadedVoiceCount(): number {
+  return preloadedStaticUrls.size;
+}
+
+/** Preload all bundled voice MP3 files into memory blob URLs so playback is instant with 0 network wait. */
+export function preloadVoiceClips(): Promise<number> {
+  if (typeof window === 'undefined') return Promise.resolve(0);
+  if (preloadedStaticUrls.size >= VOICE_CLIPS.length) {
+    return Promise.resolve(preloadedStaticUrls.size);
+  }
+  if (preloadPromise) return preloadPromise;
+
+  preloadPromise = (async () => {
+    const urlsToFetch = VOICE_CLIPS.filter((clip) => savedVoiceIds.has(clip.id))
+      .map((clip) => resolveAppUrl(clip.file))
+      .filter((url) => !preloadedStaticUrls.has(url));
+
+    const BATCH_SIZE = 6;
+    for (let i = 0; i < urlsToFetch.length; i += BATCH_SIZE) {
+      const batch = urlsToFetch.slice(i, i + BATCH_SIZE);
+      await Promise.all(
+        batch.map(async (url) => {
+          if (preloadedStaticUrls.has(url)) return;
+          try {
+            const res = await fetch(url, { cache: 'force-cache' });
+            if (!res.ok) return;
+            const blob = await res.blob();
+            if (blob.size < 64) return;
+            const objectUrl = URL.createObjectURL(blob);
+            preloadedStaticUrls.set(url, objectUrl);
+          } catch {
+            // Non-fatal; playback still falls back to URL or Web Speech
+          }
+        })
+      );
+    }
+    return preloadedStaticUrls.size;
+  })().finally(() => {
+    preloadPromise = null;
+  });
+
+  return preloadPromise;
+}
+
+function scheduleVoicePreload(): void {
+  if (typeof window === 'undefined') return;
+  const start = () => {
+    void preloadVoiceClips();
+  };
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  };
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(start, { timeout: 600 });
+  } else {
+    window.setTimeout(start, 80);
+  }
+}
 
 export function setVoiceStyle(style: VoiceStyle) {
   currentVoiceStyle = style;
@@ -393,6 +449,18 @@ function speakWithWebSpeechFallback(
       resolve();
       return;
     }
+    let settled = false;
+    let safetyTimer: number | null = null;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (safetyTimer !== null) {
+        window.clearTimeout(safetyTimer);
+        safetyTimer = null;
+      }
+      if (seq === speakSeq) setMusicDucked(false);
+      resolve();
+    };
     try {
       window.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
@@ -405,19 +473,15 @@ function speakWithWebSpeechFallback(
       utterance.onstart = () => {
         if (seq === speakSeq) setMusicDucked(true);
       };
-      utterance.onend = () => {
-        if (seq === speakSeq) setMusicDucked(false);
-        resolve();
-      };
-      utterance.onerror = () => {
-        if (seq === speakSeq) setMusicDucked(false);
-        resolve();
-      };
+      utterance.onend = finish;
+      utterance.onerror = finish;
+      // Guard against browser SpeechSynthesis engines that drop onend/onerror silently
+      const maxDurationMs = Math.max(2500, Math.min(12000, text.length * 95));
+      safetyTimer = window.setTimeout(finish, maxDurationMs);
       setMusicDucked(true);
       window.speechSynthesis.speak(utterance);
     } catch {
-      if (seq === speakSeq) setMusicDucked(false);
-      resolve();
+      finish();
     }
   });
 }
@@ -521,8 +585,9 @@ function playAudioUrl(
       audio.onerror = null;
     };
 
+    const resolvedSrc = preloadedStaticUrls.get(url) ?? url;
     audio.pause();
-    audio.src = url;
+    audio.src = resolvedSrc;
     audio.volume = 1.0;
     audio.playbackRate = rate ? Math.max(0.84, Math.min(1.16, rate)) : 1.0;
 
@@ -588,15 +653,21 @@ async function speakSingleItem(
     }
   }
 
-  // 1. Instant pre-saved MP3 matching the active voice style
+  // 1. Instant pre-saved & preloaded MP3 matching the active voice style
   if (exactStaticUrl) {
     const res = await playAudioUrl(exactStaticUrl, seq, options?.rate);
     if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
   }
 
+  // 2. Bundled preloaded friendly voice clip (plays immediately offline with zero quota wait)
+  if (fallbackStaticUrl) {
+    const res = await playAudioUrl(fallbackStaticUrl, seq, options?.rate);
+    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
+  }
+
   if (!text || seq !== speakSeq) return;
 
-  // 2. Client memory blob cache
+  // 3. Client memory blob cache for dynamic phrases
   const key = `v2::${style}::${text.toLowerCase()}`;
   const cachedUrl = getCacheUrl(key);
   if (cachedUrl) {
@@ -604,7 +675,7 @@ async function speakSingleItem(
     if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
   }
 
-  // 3. Live /api/tts (server disk cache + Gemini 3.8 Flash TTS)
+  // 4. Live /api/tts (server disk cache + Gemini 3.8 Flash TTS for dynamic phrases)
   const controller = new AbortController();
   activeAbort = controller;
   const url = await fetchTtsAudioUrl(text, style, controller.signal);
@@ -614,12 +685,6 @@ async function speakSingleItem(
   if (seq !== speakSeq) return;
   if (url) {
     const res = await playAudioUrl(url, seq, options?.rate);
-    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
-  }
-
-  // 4. Warm pre-saved shared MP3 fallback (avoids robotic fallback if quota is paused)
-  if (fallbackStaticUrl) {
-    const res = await playAudioUrl(fallbackStaticUrl, seq, options?.rate);
     if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
   }
 

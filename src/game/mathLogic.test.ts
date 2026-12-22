@@ -540,4 +540,137 @@ test('custom selfie stickers add, place, toggle, delete, and survive storage ser
   });
 });
 
+import { EXTRA_STICKERS } from './catalog';
+
+test('character and nature stickers can be placed, moved, toggled, and persisted without star locks', () => {
+  let state = createInitialProgress();
+  assert.ok(EXTRA_STICKERS.some((s) => s.id === 'kit-pip' && s.category === 'character'));
+  assert.ok(EXTRA_STICKERS.some((s) => s.id === 'kit-milo' && s.category === 'character'));
+  assert.ok(EXTRA_STICKERS.some((s) => s.id === 'kit-oak-tree' && s.category === 'nature'));
+  assert.ok(EXTRA_STICKERS.some((s) => s.id === 'kit-bluebird' && s.category === 'nature'));
+  assert.ok(EXTRA_STICKERS.some((s) => s.id === 'kit-honeybee' && s.category === 'nature'));
+  assert.ok(EXTRA_STICKERS.some((s) => s.id === 'kit-ladybug' && s.category === 'nature'));
+
+  state = toggleStickerPlacement(state, 'kit-pip');
+  state = toggleStickerPlacement(state, 'kit-milo');
+  state = toggleStickerPlacement(state, 'kit-oak-tree');
+  state = toggleStickerPlacement(state, 'kit-honeybee');
+  state = toggleStickerPlacement(state, 'kit-ladybug');
+
+  assert.ok(state.placedStickers.some((p) => p.id === 'kit-pip'));
+  assert.ok(state.placedStickers.some((p) => p.id === 'kit-milo'));
+  assert.ok(state.placedStickers.some((p) => p.id === 'kit-oak-tree'));
+  assert.ok(state.placedStickers.some((p) => p.id === 'kit-honeybee'));
+  assert.ok(state.placedStickers.some((p) => p.id === 'kit-ladybug'));
+
+  state = movePlacedSticker(state, 'kit-milo', 45, 55);
+  const miloPlaced = state.placedStickers.find((p) => p.id === 'kit-milo');
+  assert.equal(miloPlaced?.x, 45);
+  assert.equal(miloPlaced?.y, 55);
+
+  const reparsed = parseStoredProgress(JSON.stringify(state));
+  assert.ok(reparsed.placedStickers.some((p) => p.id === 'kit-oak-tree'));
+  assert.ok(reparsed.placedStickers.some((p) => p.id === 'kit-milo'));
+
+  const toggledOff = toggleStickerPlacement(reparsed, 'kit-pip');
+  assert.ok(!toggledOff.placedStickers.some((p) => p.id === 'kit-pip'));
+});
+
+import {
+  evaluateTraceProgress,
+  getGhostAnimationCycleMs,
+  resolveTracingStage,
+  sampleGhostAnimation,
+} from './tracingPaths';
+
+test('tracingPaths rejects incomplete strokes, verifies all strokes/endpoints, and drives guided->independent stages', () => {
+  const def1 = NUMBER_TRACE_PATHS[1];
+  const partial1 = def1.strokes[0].slice(0, Math.floor(def1.strokes[0].length * 0.78));
+  const partialEval1 = evaluateTraceProgress(def1, partial1);
+  assert.equal(partialEval1.isComplete, false);
+  assert.ok(partialEval1.displayPercent < 100);
+
+  const fullEval1 = evaluateTraceProgress(def1, def1.strokes[0]);
+  assert.equal(fullEval1.isComplete, true);
+  assert.equal(fullEval1.displayPercent, 100);
+
+  const def4 = NUMBER_TRACE_PATHS[4];
+  const onlyStroke1Of4 = evaluateTraceProgress(def4, def4.strokes[0]);
+  assert.equal(onlyStroke1Of4.allStrokesCovered, false);
+  assert.equal(onlyStroke1Of4.isComplete, false);
+
+  const bothStrokesOf4 = evaluateTraceProgress(def4, [...def4.strokes[0], ...def4.strokes[1]]);
+  assert.equal(bothStrokesOf4.isComplete, true);
+
+  const pts8 = NUMBER_TRACE_PATHS[8].strokes[0];
+  assert.ok(pts8.some((p) => p.x < 38));
+  assert.ok(pts8.some((p) => p.x > 62));
+
+  assert.equal(resolveTracingStage({ difficulty: 'easy', mode: 'quiz', step: 1, practiceDigit: 1 }), 'guided');
+  assert.equal(resolveTracingStage({ difficulty: 'easy', mode: 'quiz', step: 3, practiceDigit: 1 }), 'guided');
+  assert.equal(resolveTracingStage({ difficulty: 'easy', mode: 'quiz', step: 4, practiceDigit: 1 }), 'independent');
+  assert.equal(resolveTracingStage({ difficulty: 'medium', mode: 'quiz', step: 1, practiceDigit: 1 }), 'independent');
+  assert.equal(resolveTracingStage({ difficulty: 'easy', mode: 'practice', step: 1, practiceDigit: 3 }), 'guided');
+  assert.equal(resolveTracingStage({ difficulty: 'easy', mode: 'practice', step: 1, practiceDigit: 7 }), 'independent');
+
+  const cycle4 = getGhostAnimationCycleMs(def4);
+  const midStroke1 = sampleGhostAnimation(def4, 600);
+  assert.equal(midStroke1.phase, 'drawing');
+  assert.equal(midStroke1.activeStrokeIndex, 0);
+  assert.ok(midStroke1.cursor !== null && midStroke1.activeTrail.length >= 2);
+
+  const midStroke2 = sampleGhostAnimation(def4, 2200);
+  assert.equal(midStroke2.phase, 'drawing');
+  assert.equal(midStroke2.activeStrokeIndex, 1);
+  assert.equal(midStroke2.completedStrokes.length, 1);
+  assert.ok(cycle4 > 3000);
+
+  // Regression: 3 straight vertical lines drawn over digit 5 MUST NOT pass!
+  const def5 = NUMBER_TRACE_PATHS[5];
+  const threeVerticalStripes = [
+    [
+      { x: 35, y: 15 },
+      { x: 35, y: 80 },
+    ],
+    [
+      { x: 50, y: 10 },
+      { x: 50, y: 88 },
+    ],
+    [
+      { x: 64, y: 16 },
+      { x: 64, y: 86 },
+    ],
+  ];
+  const stripeEval = evaluateTraceProgress(def5, threeVerticalStripes);
+  assert.equal(stripeEval.isComplete, false);
+  assert.ok(stripeEval.overallCoverage < 0.88 || stripeEval.isOffPath);
+
+  const genuine5Eval = evaluateTraceProgress(def5, def5.strokes);
+  assert.equal(genuine5Eval.isComplete, true);
+  assert.equal(genuine5Eval.displayPercent, 100);
+});
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+test('all 43 pre-recorded voice MP3 files and manifest entries exist in public/audio/voices', () => {
+  const voicesDir = path.resolve(process.cwd(), 'public', 'audio', 'voices');
+  const manifestPath = path.join(voicesDir, 'manifest.json');
+  assert.ok(fs.existsSync(manifestPath), 'manifest.json missing');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as {
+    savedIds: string[];
+    totalCount: number;
+  };
+  assert.equal(manifest.totalCount, VOICE_CLIPS.length);
+  assert.equal(manifest.savedIds.length, VOICE_CLIPS.length);
+
+  for (const clip of VOICE_CLIPS) {
+    const filePath = path.join(voicesDir, `${clip.id}.mp3`);
+    assert.ok(fs.existsSync(filePath), `missing MP3 file for ${clip.id}`);
+    assert.ok(fs.statSync(filePath).size > 1000, `empty MP3 file for ${clip.id}`);
+    assert.ok(manifest.savedIds.includes(clip.id), `manifest missing ${clip.id}`);
+  }
+});
+
+
 
