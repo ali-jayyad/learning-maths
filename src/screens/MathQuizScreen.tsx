@@ -16,6 +16,8 @@ import { FingerHands } from '../components/FingerHands';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
 import { RoundProgressBar } from '../components/RoundProgressBar';
 import { RoundCelebration } from '../components/RoundCelebration';
+import { GameAudioControls, GameLayoutShell } from '../components/GameLayoutShell';
+import { AnimatedNextButton } from '../components/AnimatedNextButton';
 import {
   playBasketDropSfx,
   playFingerSfx,
@@ -32,6 +34,7 @@ interface MathQuizScreenProps {
   initialDifficulty: ActivityDifficulty;
   voiceEnabled: boolean;
   soundEnabled: boolean;
+  audioControls?: GameAudioControls;
   onChangeDifficulty: (diff: ActivityDifficulty) => void;
   onRoundComplete: (stars: number) => {
     newStickerIds: string[];
@@ -48,6 +51,7 @@ export function MathQuizScreen({
   initialDifficulty,
   voiceEnabled,
   soundEnabled,
+  audioControls,
   onChangeDifficulty,
   onRoundComplete,
   onGentleRetry,
@@ -234,133 +238,199 @@ export function MathQuizScreen({
     }
   };
 
-  const maxRangeLabel = difficulty === 'easy' ? 'Up to 6' : 'Up to 10';
-
-  return (
-    <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 pb-10 pt-2">
-      {/* Top Level, Round Progress & Voice controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <RoundProgressBar
-            currentStep={step}
-            totalSteps={ROUND_LENGTH}
-            completedCount={completed}
-          />
-          <div
-            className="flex items-center gap-1.5 p-1.5 rounded-2xl border-2"
-            style={{ backgroundColor: theme.softBg, borderColor: theme.border }}
-          >
-            <button
-              type="button"
-              onClick={() => startFreshSeries('easy')}
-              className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-sm cursor-pointer transition-colors ${
-                difficulty === 'easy' ? 'text-white shadow-sm' : 'text-[#3A2514]'
-              }`}
-              style={{
-                backgroundColor:
-                  difficulty === 'easy' ? theme.accent : 'transparent',
-              }}
-            >
-              Up to 6
-            </button>
-            <button
-              type="button"
-              onClick={() => startFreshSeries('medium')}
-              className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-sm cursor-pointer transition-colors ${
-                difficulty === 'medium' ? 'text-white shadow-sm' : 'text-[#3A2514]'
-              }`}
-              style={{
-                backgroundColor:
-                  difficulty === 'medium' ? theme.accent : 'transparent',
-              }}
-            >
-              Up to 10
-            </button>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleHint}
-            className="toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-sm sm:text-base border-2 border-[#FBBF24] shadow-[0_4px_0_#D97706] cursor-pointer"
-          >
-            <Lightbulb className="w-5 h-5" />
-            <span>Hint</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowFingers((s) => !s)}
-            className={`toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl font-display font-bold text-sm sm:text-base border-2 cursor-pointer ${
-              showFingers
-                ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_4px_0_#D97706]'
-                : 'bg-[#FFFDF8] text-[#4A321F] border-[#E2D3BC] shadow-[0_4px_0_#CEBA9B]'
-            }`}
-          >
-            <Hand className="w-5 h-5" />
-            <span>{showFingers ? 'Hide Fingers' : 'Finger Help'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => speakText(round.story, true)}
-            className="toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-sm sm:text-base border-2 border-[#7DD3FC] shadow-[0_4px_0_#38BDF8] cursor-pointer"
-          >
-            <Volume2 className="w-5 h-5" strokeWidth={2.8} />
-            <span>Hear Story</span>
-          </button>
-        </div>
+  const bottomControls = (
+    <>
+      <div
+        className="flex items-center gap-1 p-1 rounded-xl border"
+        style={{ backgroundColor: theme.softBg, borderColor: theme.border }}
+      >
+        <button
+          type="button"
+          onClick={() => startFreshSeries('easy')}
+          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
+            difficulty === 'easy' ? 'text-white shadow-sm' : 'text-[#3A2514]'
+          }`}
+          style={{
+            backgroundColor:
+              difficulty === 'easy' ? theme.accent : 'transparent',
+          }}
+        >
+          Up to 6
+        </button>
+        <button
+          type="button"
+          onClick={() => startFreshSeries('medium')}
+          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
+            difficulty === 'medium' ? 'text-white shadow-sm' : 'text-[#3A2514]'
+          }`}
+          style={{
+            backgroundColor:
+              difficulty === 'medium' ? theme.accent : 'transparent',
+          }}
+        >
+          Up to 10
+        </button>
       </div>
 
-      {/* Main Math Stage */}
-      <section
-        className="rounded-[32px] bg-[#FFFDF8] border-3 p-4 sm:p-6"
-        style={{
-          borderColor: theme.border,
-          boxShadow: `0 10px 0 ${theme.shadow}, 0 16px 30px rgba(74,48,24,0.08)`,
-        }}
+      <button
+        type="button"
+        onClick={handleHint}
+        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
       >
-        <div className="flex flex-col sm:flex-row items-center gap-4 mb-4">
-          <AnimalCompanion
-            animal={animal}
-            mood={mood}
-            bgColor={theme.softBg}
-            borderColor={theme.border}
-            size="sm"
-          />
+        <Lightbulb className="w-4 h-4" />
+        <span>Hint</span>
+      </button>
 
-          <div className="flex-1 text-center sm:text-left">
-            <h1 className="font-display font-bold text-2xl sm:text-3xl text-[#3A2514] leading-snug">
-              {round.story}
-            </h1>
-            <p className="text-[#6B5038] font-bold text-sm sm:text-base mt-0.5">
-              {theme.label} · {maxRangeLabel} · Tap pictures to count out loud!
-            </p>
-          </div>
-        </div>
+      <button
+        type="button"
+        onClick={() => setShowFingers((s) => !s)}
+        className={`toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl font-display font-bold text-xs sm:text-sm border-2 cursor-pointer whitespace-nowrap ${
+          showFingers
+            ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24]'
+            : 'bg-[#FFFDF8] text-[#4A321F] border-[#E2D3BC]'
+        }`}
+      >
+        <Hand className="w-4 h-4" />
+        <span>{showFingers ? 'Hide Fingers' : 'Finger Help'}</span>
+      </button>
 
-        {/* Visual Groups Stage */}
-        <div
-          className="rounded-3xl border-2 p-4 sm:p-5 mb-5 flex flex-col items-center gap-3.5"
-          style={{ backgroundColor: theme.softBg, borderColor: theme.border }}
+      <button
+        type="button"
+        onClick={() => speakText(round.story, true)}
+        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
+      >
+        <Volume2 className="w-4 h-4" strokeWidth={2.8} />
+        <span>Hear Story</span>
+      </button>
+    </>
+  );
+
+  return (
+    <>
+      <GameLayoutShell bottomControls={bottomControls} audioControls={audioControls}>
+        <section
+          className="rounded-[28px] bg-[#FFFDF8] border-3 p-3 sm:p-5 flex flex-col gap-3"
+          style={{
+            borderColor: theme.border,
+            boxShadow: `0 8px 0 ${theme.shadow}, 0 14px 24px rgba(74,48,24,0.08)`,
+          }}
         >
-          {operation === 'add' ? (
-            <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
-              <div className="flex flex-wrap items-center justify-center gap-2 p-3 rounded-2xl bg-white/85 border-2 border-white shadow-sm min-w-[110px]">
+          {/* Compact Top Play Header */}
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <AnimalCompanion
+                animal={animal}
+                mood={mood}
+                bgColor={theme.softBg}
+                borderColor={theme.border}
+                size="sm"
+              />
+              <h1 className="font-display font-bold text-lg sm:text-2xl text-[#3A2514] leading-snug">
+                {round.story}
+              </h1>
+            </div>
+            <div className="self-end sm:self-auto shrink-0">
+              <RoundProgressBar
+                currentStep={step}
+                totalSteps={ROUND_LENGTH}
+                completedCount={completed}
+                compact
+              />
+            </div>
+          </div>
+
+          {/* Visual Groups Stage */}
+          <div
+            className="rounded-2xl sm:rounded-3xl border-2 p-3 sm:p-4 flex flex-col items-center gap-2.5 sm:gap-3"
+            style={{ backgroundColor: theme.softBg, borderColor: theme.border }}
+          >
+            {operation === 'add' ? (
+              <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-5">
+                <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-2 sm:p-2.5 rounded-2xl bg-white/85 border-2 border-white shadow-sm min-w-[86px]">
+                  {Array.from({ length: round.a }).map((_, i) => {
+                    const tappedIdx = tappedIndices.indexOf(i);
+                    return (
+                      <button
+                        key={`a-${i}`}
+                        type="button"
+                        onClick={() => handleTapVisualItem(i)}
+                        aria-label={`Count item ${i + 1}`}
+                        className="relative w-10 h-10 sm:w-14 sm:h-14 hover:scale-110 transition-transform cursor-pointer"
+                      >
+                        <CollectibleItemSvg kind={round.item} className="w-full h-full" />
+                        {tappedIdx !== -1 && (
+                          <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#FBBF24] border border-white text-[#451A03] font-display font-bold text-[10px] sm:text-xs flex items-center justify-center">
+                            {tappedIdx + 1}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <span
+                  className="font-display font-bold text-3xl sm:text-5xl leading-none"
+                  style={{ color: theme.accent }}
+                >
+                  +
+                </span>
+
+                <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-2 sm:p-2.5 rounded-2xl bg-white/85 border-2 border-white shadow-sm min-w-[86px]">
+                  {Array.from({ length: round.b }).map((_, i) => {
+                    const globalIdx = round.a + i;
+                    const tappedIdx = tappedIndices.indexOf(globalIdx);
+                    return (
+                      <button
+                        key={`b-${i}`}
+                        type="button"
+                        onClick={() => handleTapVisualItem(globalIdx)}
+                        aria-label={`Count item ${globalIdx + 1}`}
+                        className="relative w-10 h-10 sm:w-14 sm:h-14 hover:scale-110 transition-transform cursor-pointer"
+                      >
+                        <CollectibleItemSvg kind={round.item} className="w-full h-full" />
+                        {tappedIdx !== -1 && (
+                          <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#FBBF24] border border-white text-[#451A03] font-display font-bold text-[10px] sm:text-xs flex items-center justify-center">
+                            {tappedIdx + 1}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 p-2.5 sm:p-3.5 rounded-2xl bg-white/85 border-2 border-white shadow-sm">
                 {Array.from({ length: round.a }).map((_, i) => {
+                  const isTaken = i >= round.answer;
                   const tappedIdx = tappedIndices.indexOf(i);
                   return (
                     <button
-                      key={`a-${i}`}
+                      key={`sub-${i}`}
                       type="button"
+                      disabled={isTaken}
                       onClick={() => handleTapVisualItem(i)}
-                      aria-label={`Count item ${i + 1}`}
-                      className="relative w-13 h-13 sm:w-16 sm:h-16 hover:scale-110 transition-transform cursor-pointer"
+                      aria-label={
+                        isTaken
+                          ? `Taken away item ${i + 1}`
+                          : `Remaining item ${i + 1}`
+                      }
+                      className={`relative w-11 h-11 sm:w-14 sm:h-14 transition-all ${
+                        isTaken
+                          ? 'opacity-30 grayscale scale-90 cursor-default'
+                          : 'hover:scale-110 cursor-pointer'
+                      }`}
                     >
                       <CollectibleItemSvg kind={round.item} className="w-full h-full" />
-                      {tappedIdx !== -1 && (
-                        <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#FBBF24] border-2 border-white text-[#451A03] font-display font-bold text-xs flex items-center justify-center">
+                      {isTaken && (
+                        <span
+                          className="absolute inset-0 flex items-center justify-center pointer-events-none"
+                          aria-hidden="true"
+                        >
+                          <span className="w-10 h-1.5 bg-[#7C3AED] rounded-full rotate-45 block" />
+                        </span>
+                      )}
+                      {!isTaken && tappedIdx !== -1 && (
+                        <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#FBBF24] border border-white text-[#451A03] font-display font-bold text-[10px] sm:text-xs flex items-center justify-center">
                           {tappedIdx + 1}
                         </span>
                       )}
@@ -368,207 +438,130 @@ export function MathQuizScreen({
                   );
                 })}
               </div>
+            )}
 
-              <span
-                className="font-display font-bold text-5xl sm:text-6xl leading-none"
-                style={{ color: theme.accent }}
-              >
-                +
+            {/* Big Clear Equation Display */}
+            <div
+              className="flex items-center justify-center gap-2.5 sm:gap-4 font-display font-bold text-3xl sm:text-4xl text-[#3A2514] tabular-nums"
+              data-testid="math-equation"
+            >
+              <span className="px-3 py-1 rounded-xl bg-white shadow-sm border-2 border-[#E9D7BC]">
+                {round.a}
               </span>
-
-              <div className="flex flex-wrap items-center justify-center gap-2 p-3 rounded-2xl bg-white/85 border-2 border-white shadow-sm min-w-[110px]">
-                {Array.from({ length: round.b }).map((_, i) => {
-                  const globalIdx = round.a + i;
-                  const tappedIdx = tappedIndices.indexOf(globalIdx);
-                  return (
-                    <button
-                      key={`b-${i}`}
-                      type="button"
-                      onClick={() => handleTapVisualItem(globalIdx)}
-                      aria-label={`Count item ${globalIdx + 1}`}
-                      className="relative w-13 h-13 sm:w-16 sm:h-16 hover:scale-110 transition-transform cursor-pointer"
-                    >
-                      <CollectibleItemSvg kind={round.item} className="w-full h-full" />
-                      {tappedIdx !== -1 && (
-                        <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#FBBF24] border-2 border-white text-[#451A03] font-display font-bold text-xs flex items-center justify-center">
-                          {tappedIdx + 1}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+              <span style={{ color: theme.accent }}>{theme.symbol}</span>
+              <span className="px-3 py-1 rounded-xl bg-white shadow-sm border-2 border-[#E9D7BC]">
+                {round.b}
+              </span>
+              <span className="text-[#9A7B5C]">=</span>
+              <span
+                className="px-4 py-1 rounded-xl border-3 min-w-[54px] text-center"
+                style={{
+                  backgroundColor:
+                    status === 'success' ? '#DCFCE7' : '#FEF3C7',
+                  borderColor:
+                    status === 'success' ? '#22C55E' : '#FBBF24',
+                  color: status === 'success' ? '#14532D' : '#92400E',
+                }}
+              >
+                {status === 'success' ? round.answer : '?'}
+              </span>
             </div>
-          ) : (
-            <div className="flex flex-wrap items-center justify-center gap-3 p-4 rounded-2xl bg-white/85 border-2 border-white shadow-sm">
-              {Array.from({ length: round.a }).map((_, i) => {
-                const isTaken = i >= round.answer;
-                const tappedIdx = tappedIndices.indexOf(i);
+
+            {showFingers && (
+              <div className="w-full pt-2 border-t-2 border-dashed border-white anim-pop-in">
+                <FingerHands
+                  raisedCount={
+                    status === 'success'
+                      ? round.answer
+                      : helperFingerMask.filter(Boolean).length
+                  }
+                  raisedMask={status === 'success' ? undefined : helperFingerMask}
+                  interactive={status !== 'success'}
+                  onToggleFinger={(idx) => {
+                    setHelperFingerMask((prev) => {
+                      const next = [...prev];
+                      next[idx] = !next[idx];
+                      const count = next.filter(Boolean).length;
+                      if (next[idx]) {
+                        playFingerSfx(soundEnabled, Math.max(1, count));
+                        speakText(numberWord(count), voiceEnabled, { rate: 1.0 });
+                      } else {
+                        playPopSfx(soundEnabled, -1);
+                      }
+                      return next;
+                    });
+                  }}
+                  size="md"
+                  showNumbers={true}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 3 Giant Answer Buttons */}
+          <div className="flex flex-col items-center gap-2.5 sm:gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
+              {round.choices.map((choice) => {
+                const isWinner = status === 'success' && choice === round.answer;
+                const isWrong = wrongChoice === choice;
                 return (
                   <button
-                    key={`sub-${i}`}
+                    key={choice}
                     type="button"
-                    disabled={isTaken}
-                    onClick={() => handleTapVisualItem(i)}
-                    aria-label={
-                      isTaken
-                        ? `Taken away item ${i + 1}`
-                        : `Remaining item ${i + 1}`
+                    onClick={() => handlePickAnswer(choice)}
+                    style={
+                      isWinner
+                        ? undefined
+                        : isWrong
+                          ? undefined
+                          : {
+                              backgroundColor: theme.accent,
+                              boxShadow: `0 6px 0 ${theme.accentDark}`,
+                            }
                     }
-                    className={`relative w-14 h-14 sm:w-16 sm:h-16 transition-all ${
-                      isTaken
-                        ? 'opacity-30 grayscale scale-90 cursor-default'
-                        : 'hover:scale-110 cursor-pointer'
+                    className={`toy-btn w-20 h-20 sm:w-24 sm:h-24 rounded-3xl font-display font-bold text-3xl sm:text-4xl tabular-nums border-4 border-white cursor-pointer ${
+                      isWinner
+                        ? 'bg-[#22C55E] text-white shadow-[0_6px_0_#15803D] scale-105'
+                        : isWrong
+                          ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
+                          : 'text-white'
                     }`}
                   >
-                    <CollectibleItemSvg kind={round.item} className="w-full h-full" />
-                    {isTaken && (
-                      <span
-                        className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                        aria-hidden="true"
-                      >
-                        <span className="w-12 h-1.5 bg-[#7C3AED] rounded-full rotate-45 block" />
-                      </span>
-                    )}
-                    {!isTaken && tappedIdx !== -1 && (
-                      <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#FBBF24] border-2 border-white text-[#451A03] font-display font-bold text-xs flex items-center justify-center">
-                        {tappedIdx + 1}
-                      </span>
-                    )}
+                    {choice}
                   </button>
                 );
               })}
             </div>
-          )}
 
-          {/* Big Clear Equation Display */}
-          <div
-            className="flex items-center justify-center gap-3 sm:gap-5 font-display font-bold text-4xl sm:text-5xl text-[#3A2514] tabular-nums"
-            data-testid="math-equation"
-          >
-            <span className="px-4 py-1.5 rounded-2xl bg-white shadow-sm border-2 border-[#E9D7BC]">
-              {round.a}
-            </span>
-            <span style={{ color: theme.accent }}>{theme.symbol}</span>
-            <span className="px-4 py-1.5 rounded-2xl bg-white shadow-sm border-2 border-[#E9D7BC]">
-              {round.b}
-            </span>
-            <span className="text-[#9A7B5C]">=</span>
-            <span
-              className="px-5 py-1.5 rounded-2xl border-3 min-w-[68px] text-center"
-              style={{
-                backgroundColor:
-                  status === 'success' ? '#DCFCE7' : '#FEF3C7',
-                borderColor:
-                  status === 'success' ? '#22C55E' : '#FBBF24',
-                color: status === 'success' ? '#14532D' : '#92400E',
-              }}
-            >
-              {status === 'success' ? round.answer : '?'}
-            </span>
-          </div>
-
-          {showFingers && (
-            <div className="w-full pt-3 border-t-2 border-dashed border-white anim-pop-in">
-              <p className="text-center font-display font-bold text-sm sm:text-base text-[#5C442E] mb-2">
-                {operation === 'add'
-                  ? `Tap fingers to count ${round.a} and ${round.b} more!`
-                  : `Start with ${round.a} fingers, then tuck ${round.b} down!`}
-              </p>
-              <FingerHands
-                raisedCount={
+            {feedback && (
+              <div
+                className={`rounded-2xl px-4 py-2 font-display font-bold text-sm sm:text-lg border-2 anim-pop-in text-center ${
                   status === 'success'
-                    ? round.answer
-                    : helperFingerMask.filter(Boolean).length
-                }
-                raisedMask={status === 'success' ? undefined : helperFingerMask}
-                interactive={status !== 'success'}
-                onToggleFinger={(idx) => {
-                  setHelperFingerMask((prev) => {
-                    const next = [...prev];
-                    next[idx] = !next[idx];
-                    const count = next.filter(Boolean).length;
-                    if (next[idx]) {
-                      playFingerSfx(soundEnabled, Math.max(1, count));
-                      speakText(numberWord(count), voiceEnabled, { rate: 1.0 });
-                    } else {
-                      playPopSfx(soundEnabled, -1);
-                    }
-                    return next;
-                  });
-                }}
-                size="md"
-                showNumbers={true}
+                    ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
+                    : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
+                }`}
+              >
+                {feedback}
+                {rewardNote && (
+                  <div className="mt-0.5 flex items-center justify-center gap-1 text-xs sm:text-sm text-[#BE185D]">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{rewardNote}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {status === 'success' && completed < ROUND_LENGTH && (
+              <AnimatedNextButton
+                label="Next Puzzle!"
+                onClick={startNextRound}
+                voiceEnabled={voiceEnabled}
+                variant="orange"
               />
-            </div>
-          )}
-        </div>
-
-        {/* 3 Giant Answer Buttons */}
-        <div className="flex flex-col items-center gap-4">
-          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
-            {round.choices.map((choice) => {
-              const isWinner = status === 'success' && choice === round.answer;
-              const isWrong = wrongChoice === choice;
-              return (
-                <button
-                  key={choice}
-                  type="button"
-                  onClick={() => handlePickAnswer(choice)}
-                  style={
-                    isWinner
-                      ? undefined
-                      : isWrong
-                        ? undefined
-                        : {
-                            backgroundColor: theme.accent,
-                            boxShadow: `0 7px 0 ${theme.accentDark}`,
-                          }
-                  }
-                  className={`toy-btn w-22 h-22 sm:w-24 sm:h-24 rounded-3xl font-display font-bold text-4xl sm:text-5xl tabular-nums border-4 border-white cursor-pointer ${
-                    isWinner
-                      ? 'bg-[#22C55E] text-white shadow-[0_7px_0_#15803D] scale-110'
-                      : isWrong
-                        ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_6px_0_#D97706] anim-wiggle'
-                        : 'text-white'
-                  }`}
-                >
-                  {choice}
-                </button>
-              );
-            })}
+            )}
           </div>
-
-          {feedback && (
-            <div
-              className={`rounded-2xl px-6 py-3 font-display font-bold text-lg sm:text-xl border-2 anim-pop-in text-center ${
-                status === 'success'
-                  ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
-                  : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
-              }`}
-            >
-              {feedback}
-              {rewardNote && (
-                <div className="mt-1 flex items-center justify-center gap-1.5 text-sm text-[#BE185D]">
-                  <Sparkles className="w-4 h-4" />
-                  <span>{rewardNote}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {status === 'success' && completed < ROUND_LENGTH && (
-            <button
-              type="button"
-              onClick={startNextRound}
-              className="toy-btn flex items-center gap-2 px-8 py-4 rounded-3xl bg-[#F97316] text-white font-display font-bold text-2xl border-4 border-white shadow-[0_7px_0_#C2410C] cursor-pointer"
-            >
-              <StarIcon className="w-7 h-7" />
-              <span>Next Puzzle!</span>
-            </button>
-          )}
-        </div>
-      </section>
+        </section>
+      </GameLayoutShell>
 
       {showFinale && (
         <RoundCelebration
@@ -581,6 +574,6 @@ export function MathQuizScreen({
           onGoHub={onGoHub}
         />
       )}
-    </main>
+    </>
   );
 }

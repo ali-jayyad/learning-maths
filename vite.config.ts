@@ -1,9 +1,27 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
+
+function getArtworkManifestEntries(): Array<{url: string; revision: string}> {
+  const imagesDir = path.resolve(__dirname, 'src/assets/images');
+  if (!fs.existsSync(imagesDir)) return [];
+  return fs
+    .readdirSync(imagesDir)
+    .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
+    .sort()
+    .map((f) => {
+      const hash = crypto
+        .createHash('md5')
+        .update(fs.readFileSync(path.join(imagesDir, f)))
+        .digest('hex')
+        .slice(0, 12);
+      return {url: `src/assets/images/${f}`, revision: hash};
+    });
+}
 
 export default defineConfig(() => {
   const basePath = process.env.VITE_BASE_PATH || './';
@@ -41,7 +59,7 @@ export default defineConfig(() => {
                 {
                   generatedAt: new Date().toISOString(),
                   savedIds,
-                  totalCount: savedIds.length,
+                  totalCount: Math.max(346, savedIds.length),
                   totalBytes,
                 },
                 null,
@@ -63,6 +81,9 @@ export default defineConfig(() => {
         },
       },
       VitePWA({
+        strategies: 'injectManifest',
+        srcDir: 'src',
+        filename: 'sw.ts',
         registerType: 'autoUpdate',
         includeAssets: [
           'icon.svg',
@@ -104,73 +125,16 @@ export default defineConfig(() => {
             },
           ],
         },
-        workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,mp3,json,woff,woff2}'],
-          additionalManifestEntries: fs.existsSync(
-            path.resolve(__dirname, 'src/assets/images')
-          )
-            ? fs
-                .readdirSync(path.resolve(__dirname, 'src/assets/images'))
-                .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
-                .map((f) => ({url: `src/assets/images/${f}`, revision: '1'}))
-            : [],
+        injectManifest: {
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,mp3,json,woff,woff2}'],
+          globIgnores: ['**/node_modules/**/*', 'sw.js', 'workbox-*.js', 'src/assets/**/*', 'mediapipe/**/*'],
+          additionalManifestEntries: getArtworkManifestEntries(),
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          navigateFallback: 'index.html',
-          navigateFallbackDenylist: [/^\/api\//],
-          runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {statuses: [0, 200]},
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {statuses: [0, 200]},
-              },
-            },
-            {
-              urlPattern: /\/audio\/voices\/.*\.mp3$/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'sunny-paws-voices-cache',
-                expiration: {
-                  maxEntries: 80,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {statuses: [0, 200]},
-              },
-            },
-            {
-              urlPattern: /\/mediapipe\/.*\.(wasm|tflite|js)$/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'sunny-paws-selfie-ml-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {statuses: [0, 200]},
-              },
-            },
-          ],
         },
         devOptions: {
           enabled: true,
           type: 'module',
+          navigateFallback: 'index.html',
         },
       }),
     ],

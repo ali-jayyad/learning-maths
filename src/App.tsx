@@ -68,6 +68,7 @@ import {
   unlockMusic,
 } from './utils/music';
 import { StarIcon, StickerIconSvg } from './components/StorybookArt';
+import { preloadCoreArtwork } from './utils/offlineManager';
 
 export default function App() {
   const [screen, setScreen] = useState<ScreenId>(() => {
@@ -115,9 +116,10 @@ export default function App() {
     document.documentElement.dataset.theme = active.progress.theme;
   }, [store]);
 
-  // Prewarm meadow music loop & try starting on mount when permitted; unlock cleanly on mobile gestures
+  // Prewarm meadow music loop & artwork cache; try starting on mount when permitted; unlock cleanly on mobile gestures
   useEffect(() => {
     prewarmMusic();
+    preloadCoreArtwork();
     if (getActiveProfile(storeRef.current).progress.musicEnabled && !isMusicRunning()) {
       tryAutoStartMusic();
     }
@@ -325,10 +327,24 @@ export default function App() {
     stickers: 'Sticker Book',
   };
 
+  const isGameScreen =
+    screen !== 'title' && screen !== 'hub' && screen !== 'stickers';
+
+  const audioControls = {
+    voiceEnabled: progress.voiceEnabled,
+    musicEnabled: progress.musicEnabled,
+    soundEnabled: progress.soundEnabled,
+    onToggleVoice: handleToggleVoice,
+    onToggleMusic: handleToggleMusic,
+    onToggleSound: handleToggleSound,
+  };
+
   return (
     <div
       data-theme={progress.theme}
-      className="min-h-screen w-full app-theme-bg relative"
+      className={`${
+        isGameScreen ? 'h-[100dvh] overflow-hidden' : 'min-h-screen'
+      } w-full app-theme-bg relative flex flex-col`}
     >
       <ConfettiBurst activeKey={confettiKey} theme={progress.theme} />
       <OfflineIndicator />
@@ -416,6 +432,7 @@ export default function App() {
             soundEnabled={progress.soundEnabled}
             musicEnabled={progress.musicEnabled}
             showBack={screen !== 'hub'}
+            compact={isGameScreen}
             onBack={() => navigate('hub')}
             onHome={() => navigate('title')}
             onOpenStickers={() => navigate('stickers')}
@@ -433,10 +450,7 @@ export default function App() {
               onSelectActivity={(act) => navigate(act)}
               onOpenStickers={() => navigate('stickers')}
               onSpeakWelcome={() =>
-                speakText(
-                  `Hi ${activeProfile.name}! Try Number Trace, Sunny Clock, Basket Count, Finger Fun, Add Together, Take Away, More or Fewer, Patterns, Shape Match, or Number Order!`,
-                  true
-                )
+                speakSequence([{ clipId: 'ui_hub_listen_games' }], true)
               }
             />
           )}
@@ -447,6 +461,7 @@ export default function App() {
               initialDifficulty={progress.activityDifficulty.tracing}
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
+              audioControls={audioControls}
               onChangeDifficulty={(d) => handleChangeDifficulty('tracing', d)}
               onRoundComplete={(s) => handleRoundComplete('tracing', s)}
               onGoHub={() => navigate('hub')}
@@ -459,6 +474,7 @@ export default function App() {
               initialDifficulty={progress.activityDifficulty.clock}
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
+              audioControls={audioControls}
               onChangeDifficulty={(d) => handleChangeDifficulty('clock', d)}
               onRoundComplete={(s) => handleRoundComplete('clock', s)}
               onGentleRetry={() => handleGentleRetry('clock')}
@@ -472,6 +488,7 @@ export default function App() {
               initialDifficulty={progress.activityDifficulty.counting}
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
+              audioControls={audioControls}
               onChangeDifficulty={(d) => handleChangeDifficulty('counting', d)}
               onRoundComplete={(s) => handleRoundComplete('counting', s)}
               onGoHub={() => navigate('hub')}
@@ -483,6 +500,7 @@ export default function App() {
               key={`fingers-${activeProfile.id}`}
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
+              audioControls={audioControls}
               onRoundComplete={(s) => handleRoundComplete('fingers', s)}
               onGentleRetry={() => handleGentleRetry('fingers')}
               onGoHub={() => navigate('hub')}
@@ -496,6 +514,7 @@ export default function App() {
               initialDifficulty={progress.activityDifficulty.addition}
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
+              audioControls={audioControls}
               onChangeDifficulty={(d) => handleChangeDifficulty('addition', d)}
               onRoundComplete={(s) => handleRoundComplete('addition', s)}
               onGentleRetry={() => handleGentleRetry('addition')}
@@ -510,6 +529,7 @@ export default function App() {
               initialDifficulty={progress.activityDifficulty.subtraction}
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
+              audioControls={audioControls}
               onChangeDifficulty={(d) => handleChangeDifficulty('subtraction', d)}
               onRoundComplete={(s) => handleRoundComplete('subtraction', s)}
               onGentleRetry={() => handleGentleRetry('subtraction')}
@@ -523,6 +543,7 @@ export default function App() {
               initialDifficulty={progress.activityDifficulty.compare}
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
+              audioControls={audioControls}
               onChangeDifficulty={(d) => handleChangeDifficulty('compare', d)}
               onRoundComplete={(s) => handleRoundComplete('compare', s)}
               onGentleRetry={() => handleGentleRetry('compare')}
@@ -536,6 +557,7 @@ export default function App() {
               initialDifficulty={progress.activityDifficulty.patterns}
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
+              audioControls={audioControls}
               onChangeDifficulty={(d) => handleChangeDifficulty('patterns', d)}
               onRoundComplete={(s) => handleRoundComplete('patterns', s)}
               onGentleRetry={() => handleGentleRetry('patterns')}
@@ -549,6 +571,7 @@ export default function App() {
               initialDifficulty={progress.activityDifficulty.shapes}
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
+              audioControls={audioControls}
               onChangeDifficulty={(d) => handleChangeDifficulty('shapes', d)}
               onRoundComplete={(s) => handleRoundComplete('shapes', s)}
               onGentleRetry={() => handleGentleRetry('shapes')}
@@ -562,6 +585,7 @@ export default function App() {
               initialDifficulty={progress.activityDifficulty.order}
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
+              audioControls={audioControls}
               onChangeDifficulty={(d) => handleChangeDifficulty('order', d)}
               onRoundComplete={(s) => handleRoundComplete('order', s)}
               onGentleRetry={() => handleGentleRetry('order')}

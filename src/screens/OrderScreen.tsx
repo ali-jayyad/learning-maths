@@ -14,6 +14,8 @@ import { StarIcon } from '../components/StorybookArt';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
 import { RoundProgressBar } from '../components/RoundProgressBar';
 import { RoundCelebration } from '../components/RoundCelebration';
+import { GameAudioControls, GameLayoutShell } from '../components/GameLayoutShell';
+import { AnimatedNextButton } from '../components/AnimatedNextButton';
 import {
   playBasketDropSfx,
   playGentleRetrySfx,
@@ -28,6 +30,7 @@ interface OrderScreenProps {
   initialDifficulty: ActivityDifficulty;
   voiceEnabled: boolean;
   soundEnabled: boolean;
+  audioControls?: GameAudioControls;
   onChangeDifficulty: (diff: ActivityDifficulty) => void;
   onRoundComplete: (stars: number) => {
     newStickerIds: string[];
@@ -43,6 +46,7 @@ export function OrderScreen({
   initialDifficulty,
   voiceEnabled,
   soundEnabled,
+  audioControls,
   onChangeDifficulty,
   onRoundComplete,
   onGentleRetry,
@@ -169,172 +173,173 @@ export function OrderScreen({
     speakText(hint, true);
   };
 
-  return (
-    <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 pb-10 pt-2">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <RoundProgressBar
-            currentStep={step}
-            totalSteps={ROUND_LENGTH}
-            completedCount={completed}
-          />
-          <div className="flex items-center gap-1.5 bg-[#EEF2FF] p-1.5 rounded-2xl border-2 border-[#C7D2FE]">
-            <button
-              type="button"
-              onClick={() => startFreshSeries('easy')}
-              className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
-                difficulty === 'easy'
-                  ? 'bg-[#4F46E5] text-white'
-                  : 'text-[#3730A3]'
-              }`}
-            >
-              3 Stones (1–6)
-            </button>
-            <button
-              type="button"
-              onClick={() => startFreshSeries('medium')}
-              className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
-                difficulty === 'medium'
-                  ? 'bg-[#4F46E5] text-white'
-                  : 'text-[#3730A3]'
-              }`}
-            >
-              4 Stones (1–10)
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleHint}
-            className="toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-sm sm:text-base border-2 border-[#FBBF24] shadow-[0_4px_0_#D97706] cursor-pointer"
-          >
-            <Lightbulb className="w-5 h-5" />
-            <span>Hint</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => speakText(round.prompt, true)}
-            className="toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-sm sm:text-base border-2 border-[#7DD3FC] shadow-[0_4px_0_#38BDF8] cursor-pointer"
-          >
-            <Volume2 className="w-5 h-5" />
-            <span>Listen</span>
-          </button>
-        </div>
+  const bottomControls = (
+    <>
+      <div className="flex items-center gap-1 bg-[#EEF2FF] p-1 rounded-xl border border-[#C7D2FE]">
+        <button
+          type="button"
+          onClick={() => startFreshSeries('easy')}
+          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+            difficulty === 'easy'
+              ? 'bg-[#4F46E5] text-white'
+              : 'text-[#3730A3]'
+          }`}
+        >
+          3 Stones
+        </button>
+        <button
+          type="button"
+          onClick={() => startFreshSeries('medium')}
+          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+            difficulty === 'medium'
+              ? 'bg-[#4F46E5] text-white'
+              : 'text-[#3730A3]'
+          }`}
+        >
+          4 Stones
+        </button>
       </div>
 
-      <section className="rounded-[32px] bg-[#FFFDF8] border-3 border-[#A5B4FC] shadow-[0_10px_0_#4F46E522,0_16px_30px_rgba(74,48,24,0.08)] p-5 sm:p-8">
-        <div className="flex flex-col sm:flex-row items-center gap-4 mb-6">
-          <AnimalCompanion
-            animal={ANIMALS.barnaby}
-            mood={mood}
-            bgColor="#EEF2FF"
-            borderColor="#A5B4FC"
-          />
-          <div className="flex-1 text-center sm:text-left">
-            <h1 className="font-display font-bold text-3xl sm:text-4xl text-[#3A2514]">
-              Tap the numbers from smallest to biggest!
-            </h1>
-            <p className="text-[#6B5038] font-bold text-base mt-1">
-              Build Barnaby&apos;s stepping-stone bridge in order!
-            </p>
+      <button
+        type="button"
+        onClick={handleHint}
+        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
+      >
+        <Lightbulb className="w-4 h-4" />
+        <span>Hint</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => speakText(round.prompt, true)}
+        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
+      >
+        <Volume2 className="w-4 h-4" />
+        <span>Listen</span>
+      </button>
+
+      {placed.length > 0 && status !== 'success' && (
+        <button
+          type="button"
+          onClick={() => {
+            playPopSfx(soundEnabled, -1);
+            setPlaced([]);
+            setWrongNum(null);
+          }}
+          className="toy-btn flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FFFDF8] text-[#6B5038] font-display font-bold text-xs sm:text-sm border-2 border-[#E2D3BC] cursor-pointer whitespace-nowrap"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span>Start Over</span>
+        </button>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <GameLayoutShell bottomControls={bottomControls} audioControls={audioControls}>
+        <section className="rounded-[28px] bg-[#FFFDF8] border-3 border-[#A5B4FC] shadow-[0_8px_0_#4F46E522,0_14px_24px_rgba(74,48,24,0.08)] p-3 sm:p-6 flex flex-col gap-3.5 sm:gap-5">
+          {/* Compact Top Play Header */}
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <AnimalCompanion
+                animal={ANIMALS.barnaby}
+                mood={mood}
+                bgColor="#EEF2FF"
+                borderColor="#A5B4FC"
+                size="sm"
+              />
+              <h1 className="font-display font-bold text-lg sm:text-3xl text-[#3A2514] leading-tight">
+                Tap smallest to biggest!
+              </h1>
+            </div>
+            <div className="self-end sm:self-auto shrink-0">
+              <RoundProgressBar
+                currentStep={step}
+                totalSteps={ROUND_LENGTH}
+                completedCount={completed}
+                compact
+              />
+            </div>
           </div>
-        </div>
 
-        {/* Stepping Stone Bridge Slots */}
-        <div className="rounded-3xl bg-gradient-to-b from-[#E0F2FE] to-[#BAE6FD] border-3 border-[#7DD3FC] p-6 mb-7 flex flex-wrap items-center justify-center gap-4 sm:gap-5">
-          {round.numbers.map((_, idx) => {
-            const val = placed[idx];
-            return (
-              <div
-                key={idx}
-                className={`w-22 h-22 sm:w-26 sm:h-26 rounded-full border-4 flex items-center justify-center transition-all ${
-                  val !== undefined
-                    ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_6px_0_#15803D] anim-pop-in'
-                    : 'bg-white/75 border-dashed border-[#0284C7]'
-                }`}
-              >
-                {val !== undefined ? (
-                  <span className="font-display font-bold text-4xl sm:text-5xl text-[#14532D] tabular-nums">
-                    {val}
-                  </span>
-                ) : (
-                  <span className="font-display font-bold text-xl text-[#0369A1]/50">
-                    {['1st', '2nd', '3rd', '4th'][idx] ?? `${idx + 1}th`}
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Shuffled Stones Tray */}
-        <div className="flex flex-col items-center gap-5">
-          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
-            {round.shuffled.map((num) => {
-              const used = placed.includes(num);
-              const isWrong = wrongNum === num;
+          {/* Stepping Stone Bridge Slots */}
+          <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#E0F2FE] to-[#BAE6FD] border-3 border-[#7DD3FC] p-3.5 sm:p-6 flex flex-wrap items-center justify-center gap-2.5 sm:gap-5">
+            {round.numbers.map((_, idx) => {
+              const val = placed[idx];
               return (
-                <button
-                  key={num}
-                  type="button"
-                  disabled={used}
-                  onClick={() => handleTapStone(num)}
-                  aria-label={`Number stone ${num}`}
-                  className={`toy-btn w-24 h-24 sm:w-26 sm:h-26 rounded-3xl font-display font-bold text-4xl sm:text-5xl tabular-nums border-4 cursor-pointer transition-all ${
-                    used
-                      ? 'bg-[#E5E7EB] text-[#9CA3AF] border-[#D1D5DB] opacity-35 scale-90 cursor-default'
-                      : isWrong
-                        ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_6px_0_#D97706] anim-wiggle'
-                        : 'bg-[#4F46E5] text-white border-white shadow-[0_7px_0_#3730A3]'
+                <div
+                  key={idx}
+                  className={`w-16 h-16 sm:w-22 sm:h-22 rounded-full border-4 flex items-center justify-center transition-all ${
+                    val !== undefined
+                      ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_5px_0_#15803D] anim-pop-in'
+                      : 'bg-white/75 border-dashed border-[#0284C7]'
                   }`}
                 >
-                  {num}
-                </button>
+                  {val !== undefined ? (
+                    <span className="font-display font-bold text-3xl sm:text-4xl text-[#14532D] tabular-nums">
+                      {val}
+                    </span>
+                  ) : (
+                    <span className="font-display font-bold text-base sm:text-xl text-[#0369A1]/50">
+                      {['1st', '2nd', '3rd', '4th'][idx] ?? `${idx + 1}th`}
+                    </span>
+                  )}
+                </div>
               );
             })}
           </div>
 
-          {placed.length > 0 && status !== 'success' && (
-            <button
-              type="button"
-              onClick={() => {
-                playPopSfx(soundEnabled, -1);
-                setPlaced([]);
-                setWrongNum(null);
-              }}
-              className="toy-btn flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-[#FFFDF8] text-[#6B5038] font-display font-bold text-sm border-2 border-[#E2D3BC] cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Start Over</span>
-            </button>
-          )}
-
-          {feedback && (
-            <div
-              className={`rounded-2xl px-6 py-3 font-display font-bold text-lg sm:text-xl border-2 text-center anim-pop-in ${
-                status === 'success'
-                  ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
-                  : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
-              }`}
-            >
-              {feedback}
+          {/* Shuffled Stones Tray */}
+          <div className="flex flex-col items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
+              {round.shuffled.map((num) => {
+                const used = placed.includes(num);
+                const isWrong = wrongNum === num;
+                return (
+                  <button
+                    key={num}
+                    type="button"
+                    disabled={used}
+                    onClick={() => handleTapStone(num)}
+                    aria-label={`Number stone ${num}`}
+                    className={`toy-btn w-18 h-18 sm:w-24 sm:h-24 rounded-3xl font-display font-bold text-3xl sm:text-4xl tabular-nums border-4 cursor-pointer transition-all ${
+                      used
+                        ? 'bg-[#E5E7EB] text-[#9CA3AF] border-[#D1D5DB] opacity-35 scale-90 cursor-default'
+                        : isWrong
+                          ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
+                          : 'bg-[#4F46E5] text-white border-white shadow-[0_6px_0_#3730A3]'
+                    }`}
+                  >
+                    {num}
+                  </button>
+                );
+              })}
             </div>
-          )}
 
-          {status === 'success' && completed < ROUND_LENGTH && (
-            <button
-              type="button"
-              onClick={advanceQuestion}
-              className="toy-btn flex items-center gap-2 px-8 py-4 rounded-3xl bg-[#10B981] text-white font-display font-bold text-2xl border-4 border-white shadow-[0_7px_0_#047857] cursor-pointer"
-            >
-              <StarIcon className="w-7 h-7" />
-              <span>Next Puzzle!</span>
-            </button>
-          )}
-        </div>
-      </section>
+            {feedback && (
+              <div
+                className={`rounded-2xl px-4 py-2 font-display font-bold text-sm sm:text-lg border-2 text-center anim-pop-in ${
+                  status === 'success'
+                    ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
+                    : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
+                }`}
+              >
+                {feedback}
+              </div>
+            )}
+
+            {status === 'success' && completed < ROUND_LENGTH && (
+              <AnimatedNextButton
+                label="Next Puzzle!"
+                onClick={advanceQuestion}
+                voiceEnabled={voiceEnabled}
+                variant="emerald"
+              />
+            )}
+          </div>
+        </section>
+      </GameLayoutShell>
 
       {showFinale && (
         <RoundCelebration
@@ -347,6 +352,6 @@ export function OrderScreen({
           onGoHub={onGoHub}
         />
       )}
-    </main>
+    </>
   );
 }

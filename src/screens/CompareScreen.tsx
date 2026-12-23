@@ -15,6 +15,8 @@ import { CollectibleItemSvg, StarIcon } from '../components/StorybookArt';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
 import { RoundProgressBar } from '../components/RoundProgressBar';
 import { RoundCelebration } from '../components/RoundCelebration';
+import { GameAudioControls, GameLayoutShell } from '../components/GameLayoutShell';
+import { AnimatedNextButton } from '../components/AnimatedNextButton';
 import {
   playBasketDropSfx,
   playGentleRetrySfx,
@@ -28,6 +30,7 @@ interface CompareScreenProps {
   initialDifficulty: ActivityDifficulty;
   voiceEnabled: boolean;
   soundEnabled: boolean;
+  audioControls?: GameAudioControls;
   onChangeDifficulty: (diff: ActivityDifficulty) => void;
   onRoundComplete: (stars: number) => {
     newStickerIds: string[];
@@ -43,6 +46,7 @@ export function CompareScreen({
   initialDifficulty,
   voiceEnabled,
   soundEnabled,
+  audioControls,
   onChangeDifficulty,
   onRoundComplete,
   onGentleRetry,
@@ -198,16 +202,16 @@ export function CompareScreen({
 
     return (
       <div
-        className={`flex-1 rounded-[32px] border-4 p-5 sm:p-6 flex flex-col items-center justify-between gap-4 transition-all ${
+        className={`flex-1 rounded-[24px] sm:rounded-[30px] border-3 sm:border-4 p-3 sm:p-5 flex flex-col items-center justify-between gap-2.5 sm:gap-4 transition-all ${
           isWinner
-            ? 'scale-[1.03] shadow-[0_8px_0_#15803D33]'
+            ? 'scale-[1.02] shadow-[0_6px_0_#15803D33]'
             : isWrong
               ? 'anim-wiggle'
-              : 'shadow-[0_7px_0_rgba(74,48,24,0.08)]'
+              : 'shadow-[0_6px_0_rgba(74,48,24,0.08)]'
         }`}
         style={{ backgroundColor: bgColor, borderColor }}
       >
-        <div className="min-h-[140px] flex flex-wrap items-center justify-center gap-2.5">
+        <div className="min-h-[82px] sm:min-h-[120px] flex flex-wrap items-center justify-center gap-1.5 sm:gap-2.5">
           {Array.from({ length: count }).map((_, idx) => {
             const ord = tapped.indexOf(idx);
             return (
@@ -216,11 +220,11 @@ export function CompareScreen({
                 type="button"
                 onClick={(e) => handleTapTreat(e, side, idx)}
                 aria-label={`Count ${side} ${pluralizeItem(item, 1)} ${idx + 1}`}
-                className="relative w-14 h-14 sm:w-16 sm:h-16 hover:scale-110 transition-transform cursor-pointer"
+                className="relative w-10 h-10 sm:w-14 sm:h-14 hover:scale-110 transition-transform cursor-pointer"
               >
                 <CollectibleItemSvg kind={item} className="w-full h-full" />
                 {ord !== -1 && (
-                  <span className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-[#FBBF24] border-2 border-white text-[#451A03] font-display font-bold text-xs flex items-center justify-center">
+                  <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#FBBF24] border border-white text-[#451A03] font-display font-bold text-[10px] sm:text-xs flex items-center justify-center">
                     {ord + 1}
                   </span>
                 )}
@@ -233,12 +237,12 @@ export function CompareScreen({
           type="button"
           onClick={() => handlePickSide(side)}
           data-testid={`compare-${side}`}
-          className={`toy-btn w-full py-4 rounded-2xl font-display font-bold text-xl sm:text-2xl text-white border-4 border-white cursor-pointer ${
+          className={`toy-btn w-full py-2.5 sm:py-3.5 rounded-2xl font-display font-bold text-lg sm:text-2xl text-white border-3 sm:border-4 border-white cursor-pointer ${
             isWinner
-              ? 'bg-[#22C55E] shadow-[0_6px_0_#15803D]'
+              ? 'bg-[#22C55E] shadow-[0_5px_0_#15803D]'
               : side === 'left'
-                ? 'bg-[#E11D48] shadow-[0_6px_0_#9F1239]'
-                : 'bg-[#0284C7] shadow-[0_6px_0_#075985]'
+                ? 'bg-[#E11D48] shadow-[0_5px_0_#9F1239]'
+                : 'bg-[#0284C7] shadow-[0_5px_0_#075985]'
           }`}
         >
           {status === 'success'
@@ -249,119 +253,120 @@ export function CompareScreen({
     );
   };
 
-  return (
-    <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 pb-10 pt-2">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <RoundProgressBar
-            currentStep={step}
-            totalSteps={ROUND_LENGTH}
-            completedCount={completed}
-          />
-          <div className="flex items-center gap-1.5 bg-[#FFF1F2] p-1.5 rounded-2xl border-2 border-[#FECDD3]">
-            <button
-              type="button"
-              onClick={() => startFreshSeries('easy')}
-              className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
-                difficulty === 'easy'
-                  ? 'bg-[#E11D48] text-white'
-                  : 'text-[#9F1239]'
-              }`}
-            >
-              1–6
-            </button>
-            <button
-              type="button"
-              onClick={() => startFreshSeries('medium')}
-              className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
-                difficulty === 'medium'
-                  ? 'bg-[#E11D48] text-white'
-                  : 'text-[#9F1239]'
-              }`}
-            >
-              1–10
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleHint}
-            className="toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-sm sm:text-base border-2 border-[#FBBF24] shadow-[0_4px_0_#D97706] cursor-pointer"
-          >
-            <Lightbulb className="w-5 h-5" />
-            <span>Hint</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => speakText(round.prompt, true)}
-            className="toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-sm sm:text-base border-2 border-[#7DD3FC] shadow-[0_4px_0_#38BDF8] cursor-pointer"
-          >
-            <Volume2 className="w-5 h-5" />
-            <span>Listen</span>
-          </button>
-        </div>
+  const bottomControls = (
+    <>
+      <div className="flex items-center gap-1 bg-[#FFF1F2] p-1 rounded-xl border border-[#FECDD3]">
+        <button
+          type="button"
+          onClick={() => startFreshSeries('easy')}
+          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+            difficulty === 'easy'
+              ? 'bg-[#E11D48] text-white'
+              : 'text-[#9F1239]'
+          }`}
+        >
+          1–6
+        </button>
+        <button
+          type="button"
+          onClick={() => startFreshSeries('medium')}
+          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+            difficulty === 'medium'
+              ? 'bg-[#E11D48] text-white'
+              : 'text-[#9F1239]'
+          }`}
+        >
+          1–10
+        </button>
       </div>
 
-      <section className="rounded-[32px] bg-[#FFFDF8] border-3 border-[#FDA4AF] shadow-[0_10px_0_#E11D4822,0_16px_30px_rgba(74,48,24,0.08)] p-5 sm:p-7">
-        <div className="flex flex-col sm:flex-row items-center gap-4 mb-6">
-          <AnimalCompanion
-            animal={ANIMALS.pip}
-            mood={mood}
-            bgColor="#FFF1F2"
-            borderColor="#FDA4AF"
-          />
-          <div className="flex-1 text-center sm:text-left">
-            <h1 className="font-display font-bold text-3xl sm:text-4xl text-[#3A2514]">
-              Which plate has{' '}
-              <span
-                className={`inline-block px-3 py-0.5 rounded-2xl border-2 ${
-                  round.mode === 'more'
-                    ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#15803D]'
-                    : 'bg-[#FEF3C7] border-[#FBBF24] text-[#B45309]'
+      <button
+        type="button"
+        onClick={handleHint}
+        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
+      >
+        <Lightbulb className="w-4 h-4" />
+        <span>Hint</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={() => speakText(round.prompt, true)}
+        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
+      >
+        <Volume2 className="w-4 h-4" />
+        <span>Listen</span>
+      </button>
+    </>
+  );
+
+  return (
+    <>
+      <GameLayoutShell bottomControls={bottomControls} audioControls={audioControls}>
+        <section className="rounded-[28px] bg-[#FFFDF8] border-3 border-[#FDA4AF] shadow-[0_8px_0_#E11D4822,0_14px_24px_rgba(74,48,24,0.08)] p-3 sm:p-5 flex flex-col gap-3">
+          {/* Compact Top Play Header */}
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <AnimalCompanion
+                animal={ANIMALS.pip}
+                mood={mood}
+                bgColor="#FFF1F2"
+                borderColor="#FDA4AF"
+                size="sm"
+              />
+              <h1 className="font-display font-bold text-lg sm:text-3xl text-[#3A2514] leading-tight">
+                Which plate has{' '}
+                <span
+                  className={`inline-block px-2.5 py-0.5 rounded-xl border-2 ${
+                    round.mode === 'more'
+                      ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#15803D]'
+                      : 'bg-[#FEF3C7] border-[#FBBF24] text-[#B45309]'
+                  }`}
+                >
+                  {round.mode.toUpperCase()}
+                </span>
+                ?
+              </h1>
+            </div>
+            <div className="self-end sm:self-auto shrink-0">
+              <RoundProgressBar
+                currentStep={step}
+                totalSteps={ROUND_LENGTH}
+                completedCount={completed}
+                compact
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col md:flex-row items-stretch gap-3 sm:gap-5">
+            {renderPlate('left')}
+            {renderPlate('right')}
+          </div>
+
+          <div className="flex flex-col items-center gap-2.5">
+            {feedback && (
+              <div
+                className={`rounded-2xl px-4 py-2 font-display font-bold text-sm sm:text-lg border-2 text-center anim-pop-in ${
+                  status === 'success'
+                    ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
+                    : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
                 }`}
               >
-                {round.mode.toUpperCase()}
-              </span>
-              ?
-            </h1>
-            <p className="text-[#6B5038] font-bold text-base mt-1">
-              Tap the treats to count them, then pick the right plate!
-            </p>
+                {feedback}
+              </div>
+            )}
+
+            {status === 'success' && completed < ROUND_LENGTH && (
+              <AnimatedNextButton
+                label="Next Puzzle!"
+                onClick={advanceQuestion}
+                voiceEnabled={voiceEnabled}
+                variant="emerald"
+              />
+            )}
           </div>
-        </div>
-
-        <div className="flex flex-col md:flex-row items-stretch gap-5 mb-6">
-          {renderPlate('left')}
-          {renderPlate('right')}
-        </div>
-
-        <div className="flex flex-col items-center gap-4">
-          {feedback && (
-            <div
-              className={`rounded-2xl px-6 py-3 font-display font-bold text-lg sm:text-xl border-2 text-center anim-pop-in ${
-                status === 'success'
-                  ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
-                  : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
-              }`}
-            >
-              {feedback}
-            </div>
-          )}
-
-          {status === 'success' && completed < ROUND_LENGTH && (
-            <button
-              type="button"
-              onClick={advanceQuestion}
-              className="toy-btn flex items-center gap-2 px-8 py-4 rounded-3xl bg-[#10B981] text-white font-display font-bold text-2xl border-4 border-white shadow-[0_7px_0_#047857] cursor-pointer"
-            >
-              <StarIcon className="w-7 h-7" />
-              <span>Next Puzzle!</span>
-            </button>
-          )}
-        </div>
-      </section>
+        </section>
+      </GameLayoutShell>
 
       {showFinale && (
         <RoundCelebration
@@ -374,6 +379,6 @@ export function CompareScreen({
           onGoHub={onGoHub}
         />
       )}
-    </main>
+    </>
   );
 }

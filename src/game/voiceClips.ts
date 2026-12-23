@@ -1,5 +1,15 @@
-import type { ActivityId, VoiceStyle } from './catalog';
+import {
+  type ActivityId,
+  EXTRA_STICKERS,
+  ITEM_LABELS,
+  type ItemKind,
+  NUMBER_WORDS,
+  SHAPES_CATALOG,
+  STICKERS,
+  type VoiceStyle,
+} from './catalog';
 import { getAllFriendStories } from './friendStories';
+import { NUMBER_TRACE_PATHS } from './tracingPaths';
 
 export interface VoiceClipEntry {
   id: string;
@@ -9,6 +19,355 @@ export interface VoiceClipEntry {
   /** If true, this clip is safe as a warm fallback across voice presets when live TTS is unavailable. */
   sharedFallback?: boolean;
 }
+
+export type VoiceClipCategory =
+  | 'Numbers'
+  | 'Game Guides'
+  | 'Feedback & Transitions'
+  | 'UI & Sticker Book'
+  | 'Friend Stories'
+  | 'Basket Count'
+  | 'Finger Fun'
+  | 'More or Fewer'
+  | 'Patterns'
+  | 'Shape Match'
+  | 'Number Order'
+  | 'Number Trace'
+  | 'Sunny Clock'
+  | 'Voice Samples';
+
+export interface MissingVoiceSpec {
+  id: string;
+  filename: string;
+  text: string;
+  voiceStyle: VoiceStyle;
+  category: VoiceClipCategory;
+}
+
+const ALL_ITEM_KINDS: ItemKind[] = [
+  'apple',
+  'carrot',
+  'berry',
+  'acorn',
+  'starCookie',
+  'daisy',
+];
+
+function formatClockSpeechText(hour: number, minute: number): string {
+  const h = ((hour - 1 + 12) % 12) + 1;
+  const nextH = (h % 12) + 1;
+  if (minute === 0) return `${h} o'clock`;
+  if (minute === 30) return `half past ${h}`;
+  if (minute === 15) return `quarter past ${h}`;
+  return `quarter to ${nextH}`;
+}
+
+function buildBasketCountClips(): VoiceClipEntry[] {
+  const out: VoiceClipEntry[] = [];
+  for (let count = 1; count <= 10; count++) {
+    for (const item of ALL_ITEM_KINDS) {
+      const label = count === 1 ? ITEM_LABELS[item].singular : ITEM_LABELS[item].plural;
+      const id = `count_${count}_${item}`;
+      out.push({
+        id,
+        text: `Put ${count} ${label} in the basket!`,
+        voiceStyle: 'sunny',
+        file: `/audio/voices/${id}.mp3`,
+        sharedFallback: true,
+      });
+    }
+  }
+  return out;
+}
+
+function buildFingerClips(): VoiceClipEntry[] {
+  const out: VoiceClipEntry[] = [
+    {
+      id: 'finger_explore_prompt',
+      text: 'Tap any finger or pick a number to count with Barnaby!',
+      voiceStyle: 'sunny',
+      file: '/audio/voices/finger_explore_prompt.mp3',
+      sharedFallback: true,
+    },
+    {
+      id: 'finger_quiz_prompt',
+      text: 'How many fingers are up?',
+      voiceStyle: 'sunny',
+      file: '/audio/voices/finger_quiz_prompt.mp3',
+      sharedFallback: true,
+    },
+    {
+      id: 'finger_zero_up',
+      text: 'Zero fingers up!',
+      voiceStyle: 'sunny',
+      file: '/audio/voices/finger_zero_up.mp3',
+      sharedFallback: true,
+    },
+    {
+      id: 'finger_retry_hint',
+      text: 'Count the numbered fingers together!',
+      voiceStyle: 'sunny',
+      file: '/audio/voices/finger_retry_hint.mp3',
+      sharedFallback: true,
+    },
+  ];
+  for (let n = 0; n <= 10; n++) {
+    const id = `finger_up_${n}`;
+    out.push({
+      id,
+      text: n === 1 ? 'One finger is up!' : `${NUMBER_WORDS[n]} fingers are up!`,
+      voiceStyle: 'sunny',
+      file: `/audio/voices/${id}.mp3`,
+      sharedFallback: true,
+    });
+  }
+  for (let n = 1; n <= 10; n++) {
+    const id = `finger_hint_${n}`;
+    out.push({
+      id,
+      text: `Count the yellow numbers above each raised finger from 1 up to ${n}!`,
+      voiceStyle: 'sunny',
+      file: `/audio/voices/${id}.mp3`,
+      sharedFallback: true,
+    });
+  }
+  return out;
+}
+
+function buildCompareClips(): VoiceClipEntry[] {
+  return [
+    {
+      id: 'prompt_compare_more',
+      text: 'Which plate has MORE treats?',
+      voiceStyle: 'sunny',
+      file: '/audio/voices/prompt_compare_more.mp3',
+      sharedFallback: true,
+    },
+    {
+      id: 'prompt_compare_fewer',
+      text: 'Which plate has FEWER treats?',
+      voiceStyle: 'sunny',
+      file: '/audio/voices/prompt_compare_fewer.mp3',
+      sharedFallback: true,
+    },
+  ];
+}
+
+function buildPatternClips(): VoiceClipEntry[] {
+  return [
+    {
+      id: 'prompt_patterns',
+      text: 'What comes next in the pattern?',
+      voiceStyle: 'sunny',
+      file: '/audio/voices/prompt_patterns.mp3',
+      sharedFallback: true,
+    },
+    ...ALL_ITEM_KINDS.map((kind) => {
+      const id = `item_${kind}`;
+      return {
+        id,
+        text: ITEM_LABELS[kind].singular,
+        voiceStyle: 'sunny' as VoiceStyle,
+        file: `/audio/voices/${id}.mp3`,
+        sharedFallback: true,
+      };
+    }),
+  ];
+}
+
+function buildShapeClips(): VoiceClipEntry[] {
+  const out: VoiceClipEntry[] = [];
+  for (const s of SHAPES_CATALOG) {
+    out.push(
+      {
+        id: `shape_find_${s.kind}`,
+        text: `Find the ${s.name}!`,
+        voiceStyle: 'sunny',
+        file: `/audio/voices/shape_find_${s.kind}.mp3`,
+        sharedFallback: true,
+      },
+      {
+        id: `shape_trait_${s.kind}`,
+        text: `Which shape is this? ${s.sidesHint}`,
+        voiceStyle: 'sunny',
+        file: `/audio/voices/shape_trait_${s.kind}.mp3`,
+        sharedFallback: true,
+      },
+      {
+        id: `shape_hint_${s.kind}`,
+        text: `Look closely! ${s.sidesHint} That is the ${s.name}.`,
+        voiceStyle: 'sunny',
+        file: `/audio/voices/shape_hint_${s.kind}.mp3`,
+        sharedFallback: true,
+      },
+      {
+        id: `shape_wrong_${s.kind}`,
+        text: `That is ${s.name === 'Oval' ? 'an' : 'a'} ${s.name}.`,
+        voiceStyle: 'sunny',
+        file: `/audio/voices/shape_wrong_${s.kind}.mp3`,
+        sharedFallback: true,
+      }
+    );
+  }
+  return out;
+}
+
+function buildOrderClips(): VoiceClipEntry[] {
+  const out: VoiceClipEntry[] = [
+    {
+      id: 'prompt_order',
+      text: 'Tap the numbers from smallest to biggest!',
+      voiceStyle: 'sunny',
+      file: '/audio/voices/prompt_order.mp3',
+      sharedFallback: true,
+    },
+  ];
+  for (let n = 1; n <= 10; n++) {
+    out.push({
+      id: `order_retry_${n}`,
+      text: `Look for the smallest number left: ${n}!`,
+      voiceStyle: 'sunny',
+      file: `/audio/voices/order_retry_${n}.mp3`,
+      sharedFallback: true,
+    });
+  }
+  for (let n = 1; n <= 10; n++) {
+    out.push({
+      id: `order_hint_${n}`,
+      text: `Next smallest number is ${n}!`,
+      voiceStyle: 'sunny',
+      file: `/audio/voices/order_hint_${n}.mp3`,
+      sharedFallback: true,
+    });
+  }
+  return out;
+}
+
+function buildTracingClips(): VoiceClipEntry[] {
+  const out: VoiceClipEntry[] = [];
+  for (let d = 1; d <= 10; d++) {
+    out.push({
+      id: `trace_prompt_${d}`,
+      text: `Trace the number ${d}!`,
+      voiceStyle: 'sunny',
+      file: `/audio/voices/trace_prompt_${d}.mp3`,
+      sharedFallback: true,
+    });
+  }
+  for (let d = 1; d <= 10; d++) {
+    const def = NUMBER_TRACE_PATHS[d];
+    out.push({
+      id: `trace_hint_${d}`,
+      text: def.hint,
+      voiceStyle: 'sunny',
+      file: `/audio/voices/trace_hint_${d}.mp3`,
+      sharedFallback: true,
+    });
+  }
+  return out;
+}
+
+function buildClockClips(): VoiceClipEntry[] {
+  const out: VoiceClipEntry[] = [
+    {
+      id: 'prompt_clock',
+      text: 'What time does the Sunny Clock show?',
+      voiceStyle: 'sunny',
+      file: '/audio/voices/prompt_clock.mp3',
+      sharedFallback: true,
+    },
+    {
+      id: 'clock_explore_intro',
+      text: 'Play with the Sunny Clock!',
+      voiceStyle: 'sunny',
+      file: '/audio/voices/clock_explore_intro.mp3',
+      sharedFallback: true,
+    },
+  ];
+
+  const minutes = [0, 15, 30, 45] as const;
+  for (let h = 1; h <= 12; h++) {
+    for (const m of minutes) {
+      const mm = String(m).padStart(2, '0');
+      const spoken = formatClockSpeechText(h, m);
+      const timeId = `clock_time_${h}_${mm}`;
+      out.push({
+        id: timeId,
+        text: `It is ${spoken}!`,
+        voiceStyle: 'sunny',
+        file: `/audio/voices/${timeId}.mp3`,
+        sharedFallback: true,
+      });
+    }
+  }
+
+  for (let h = 1; h <= 12; h++) {
+    for (const m of minutes) {
+      const mm = String(m).padStart(2, '0');
+      const spoken = formatClockSpeechText(h, m);
+      const hintId = `clock_hint_${h}_${mm}`;
+      const hintText =
+        m === 0
+          ? `The long minute hand points up to 12, and the short hour hand points to ${h}. That means ${spoken}!`
+          : m === 30
+            ? `The long hand points straight down to 6, and the short hand is past ${h}. That means ${spoken}!`
+            : `Look at the short hour hand near ${h} and the long minute hand at ${m === 15 ? 3 : 9}. That is ${spoken}!`;
+      out.push({
+        id: hintId,
+        text: hintText,
+        voiceStyle: 'sunny',
+        file: `/audio/voices/${hintId}.mp3`,
+        sharedFallback: true,
+      });
+    }
+  }
+  return out;
+}
+
+function buildStickerNameClips(): VoiceClipEntry[] {
+  const builtIn: VoiceClipEntry[] = STICKERS.map((s) => {
+    const id = `sticker_${s.id.replace(/-/g, '_')}`;
+    return {
+      id,
+      text: s.name,
+      voiceStyle: 'sunny',
+      file: `/audio/voices/${id}.mp3`,
+      sharedFallback: true,
+    };
+  });
+  const extras: VoiceClipEntry[] = EXTRA_STICKERS.map((s) => {
+    const id = `sticker_${s.id.replace(/-/g, '_')}`;
+    return {
+      id,
+      text: s.name,
+      voiceStyle: 'sunny',
+      file: `/audio/voices/${id}.mp3`,
+      sharedFallback: true,
+    };
+  });
+  return [...builtIn, ...extras];
+}
+
+/** IDs currently bundled inside /public/audio/voices/ out of the box (65 clips). */
+export const BUNDLED_VOICE_IDS: readonly string[] = [
+  'num_0', 'num_1', 'num_2', 'num_3', 'num_4', 'num_5', 'num_6', 'num_7', 'num_8', 'num_9', 'num_10',
+  'guide_counting', 'guide_fingers', 'guide_addition', 'guide_subtraction', 'guide_compare',
+  'guide_patterns', 'guide_shapes', 'guide_order', 'guide_tracing', 'guide_clock',
+  'praise_1', 'praise_2', 'praise_3', 'praise_4', 'praise_5', 'praise_6',
+  'retry_1', 'retry_2', 'retry_3', 'retry_4',
+  'next_1', 'next_2', 'next_3',
+  'milestone_level_up', 'milestone_trophy',
+  'ui_hub_welcome', 'ui_hub_listen_games', 'ui_title_welcome', 'ui_voice_on', 'ui_sticker_welcome', 'ui_sticker_wallpaper_saved',
+  'sample_sunny', 'sample_playful', 'sample_cozy',
+  'story_pip_1', 'story_pip_2', 'story_barnaby_1', 'story_barnaby_2',
+  'story_milo_1', 'story_milo_2', 'story_oliver_1', 'story_oliver_2',
+  'clock_explore_intro',
+  'clock_hint_1_00', 'clock_hint_1_15', 'clock_hint_1_30', 'clock_hint_1_45',
+  'clock_hint_10_00', 'clock_hint_10_15', 'clock_hint_10_30', 'clock_hint_10_45',
+  'clock_hint_11_00', 'clock_hint_11_15', 'clock_hint_11_30',
+];
+
+export const BUNDLED_VOICE_ID_SET = new Set<string>(BUNDLED_VOICE_IDS);
 
 export const VOICE_CLIPS: VoiceClipEntry[] = [
   // Numbers 0..10 (instant counting feedback)
@@ -119,9 +478,30 @@ export const VOICE_CLIPS: VoiceClipEntry[] = [
   { id: 'milestone_level_up', text: 'Level up! You are getting so good at this!', voiceStyle: 'sunny', file: '/audio/voices/milestone_level_up.mp3', sharedFallback: true },
   { id: 'milestone_trophy', text: 'Woohoo! You finished all five puzzles and won a shiny trophy!', voiceStyle: 'sunny', file: '/audio/voices/milestone_trophy.mp3', sharedFallback: true },
   { id: 'ui_hub_welcome', text: 'Hi friend! Pick a fun game to play!', voiceStyle: 'sunny', file: '/audio/voices/ui_hub_welcome.mp3', sharedFallback: true },
+  {
+    id: 'ui_hub_listen_games',
+    text: 'Hi friend! Try Number Trace, Sunny Clock, Basket Count, Finger Fun, Add Together, Take Away, More or Fewer, Patterns, Shape Match, or Number Order!',
+    voiceStyle: 'sunny',
+    file: '/audio/voices/ui_hub_listen_games.mp3',
+    sharedFallback: true,
+  },
   { id: 'ui_title_welcome', text: 'Welcome to Sunny Paws Math! Tap Lets Play to start our counting adventure!', voiceStyle: 'sunny', file: '/audio/voices/ui_title_welcome.mp3', sharedFallback: true },
   { id: 'ui_voice_on', text: 'Voice guide is on!', voiceStyle: 'sunny', file: '/audio/voices/ui_voice_on.mp3', sharedFallback: true },
+  {
+    id: 'ui_next_reminder',
+    text: 'Tap Next to keep playing!',
+    voiceStyle: 'sunny',
+    file: '/audio/voices/ui_next_reminder.mp3',
+    sharedFallback: true,
+  },
   { id: 'ui_sticker_welcome', text: 'Welcome to your sticker book! Tap a sticker to hear its name!', voiceStyle: 'sunny', file: '/audio/voices/ui_sticker_welcome.mp3', sharedFallback: true },
+  {
+    id: 'ui_sticker_wallpaper_saved',
+    text: 'Yay! Your sunny sticker book wallpaper is saved!',
+    voiceStyle: 'sunny',
+    file: '/audio/voices/ui_sticker_wallpaper_saved.mp3',
+    sharedFallback: true,
+  },
 
   // Narrator voice style samples (each in its own exact voice!)
   { id: 'sample_sunny', text: 'Yay! Hi friend! Ready to count and smile together?', voiceStyle: 'sunny', file: '/audio/voices/sample_sunny.mp3', sharedFallback: false },
@@ -142,6 +522,19 @@ export const VOICE_CLIPS: VoiceClipEntry[] = [
     file: story.file,
     sharedFallback: true,
   })),
+
+  // Sticker Book sticker names (27 clips)
+  ...buildStickerNameClips(),
+
+  // Activity-specific prompts, hints & spoken answers
+  ...buildBasketCountClips(),
+  ...buildFingerClips(),
+  ...buildCompareClips(),
+  ...buildPatternClips(),
+  ...buildShapeClips(),
+  ...buildOrderClips(),
+  ...buildTracingClips(),
+  ...buildClockClips(),
 ];
 
 export const ACTIVITY_VOICE_GUIDE_IDS: Record<ActivityId, string> = {
@@ -210,6 +603,86 @@ export function findPresavedVoiceClip(
     return fallbackKeyMap.get(norm) ?? null;
   }
   return null;
+}
+
+export function categorizeVoiceClipId(id: string): VoiceClipCategory {
+  if (id.startsWith('num_')) return 'Numbers';
+  if (id.startsWith('guide_')) return 'Game Guides';
+  if (id.startsWith('praise_') || id.startsWith('retry_') || id.startsWith('next_') || id.startsWith('milestone_')) {
+    return 'Feedback & Transitions';
+  }
+  if (id.startsWith('ui_') || id.startsWith('sticker_')) return 'UI & Sticker Book';
+  if (id.startsWith('story_')) return 'Friend Stories';
+  if (id.startsWith('count_')) return 'Basket Count';
+  if (id.startsWith('finger_')) return 'Finger Fun';
+  if (id.startsWith('prompt_compare_')) return 'More or Fewer';
+  if (id === 'prompt_patterns' || id.startsWith('item_')) return 'Patterns';
+  if (id.startsWith('shape_')) return 'Shape Match';
+  if (id === 'prompt_order' || id.startsWith('order_')) return 'Number Order';
+  if (id.startsWith('trace_')) return 'Number Trace';
+  if (id === 'prompt_clock' || id.startsWith('clock_')) return 'Sunny Clock';
+  return 'Voice Samples';
+}
+
+export function getMissingVoiceSpecs(savedIds: ReadonlySet<string> = BUNDLED_VOICE_ID_SET): MissingVoiceSpec[] {
+  return VOICE_CLIPS.filter((clip) => !savedIds.has(clip.id)).map((clip) => ({
+    id: clip.id,
+    filename: `${clip.id}.mp3`,
+    text: clip.text,
+    voiceStyle: clip.voiceStyle,
+    category: categorizeVoiceClipId(clip.id),
+  }));
+}
+
+export function buildMissingVoicesMarkdown(savedIds: ReadonlySet<string> = BUNDLED_VOICE_ID_SET): string {
+  const missing = getMissingVoiceSpecs(savedIds);
+  const bundledCount = VOICE_CLIPS.length - missing.length;
+  const groups = new Map<VoiceClipCategory, MissingVoiceSpec[]>();
+  for (const spec of missing) {
+    const arr = groups.get(spec.category) ?? [];
+    arr.push(spec);
+    groups.set(spec.category, arr);
+  }
+
+  const lines: string[] = [
+    '# Sunny Paws Math — Missing Voice Clips Checklist',
+    '',
+    'Record or generate `.mp3` files for any phrases below and place them inside `public/audio/voices/` using the exact filename listed.',
+    '',
+    `- **Total Voice Clips in Catalog**: ${VOICE_CLIPS.length}`,
+    `- **Currently Saved on Disk**: ${bundledCount}`,
+    `- **Remaining Missing Clips**: ${missing.length}`,
+    '',
+    '## Quick Tips',
+    '- Format: MP3 (`public/audio/voices/<filename>`)',
+    '- Styles: `sunny` (bright & warm), `playful` (upbeat & bouncy), `cozy` (gentle & calm)',
+    '- Wait until all lines look right, then drop the `.mp3` files into `public/audio/voices/` and rebuild/restart so the offline manifest picks them up automatically.',
+    '',
+    '## Category Summary',
+    '',
+    '| Category | Missing Clips |',
+    '| :--- | ---: |',
+  ];
+
+  for (const [cat, items] of groups.entries()) {
+    lines.push(`| ${cat} | ${items.length} |`);
+  }
+
+  lines.push('');
+
+  for (const [cat, items] of groups.entries()) {
+    lines.push(`## ${cat} (${items.length})`);
+    lines.push('');
+    lines.push('| Filename | Voice Style | Exact Line to Record |');
+    lines.push('| :--- | :--- | :--- |');
+    for (const item of items) {
+      const safeText = item.text.replace(/\|/g, '\\|');
+      lines.push(`| \`${item.filename}\` | ${item.voiceStyle} | ${safeText} |`);
+    }
+    lines.push('');
+  }
+
+  return lines.join('\n');
 }
 
 const lastPickedByKind = new Map<FeedbackKind, string>();

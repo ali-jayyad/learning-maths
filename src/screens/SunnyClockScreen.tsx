@@ -16,12 +16,15 @@ import { StarIcon } from '../components/StorybookArt';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
 import { RoundProgressBar } from '../components/RoundProgressBar';
 import { RoundCelebration } from '../components/RoundCelebration';
+import { GameAudioControls, GameLayoutShell } from '../components/GameLayoutShell';
+import { AnimatedNextButton } from '../components/AnimatedNextButton';
 import {
   playGentleRetrySfx,
   playPopSfx,
   playSuccessChimeSfx,
   speakFeedback,
   speakGameIntro,
+  speakSequence,
   speakText,
 } from '../utils/audio';
 
@@ -29,6 +32,7 @@ interface SunnyClockScreenProps {
   initialDifficulty: ActivityDifficulty;
   voiceEnabled: boolean;
   soundEnabled: boolean;
+  audioControls?: GameAudioControls;
   onChangeDifficulty: (diff: ActivityDifficulty) => void;
   onRoundComplete: (stars: number) => {
     newStickerIds: string[];
@@ -56,7 +60,7 @@ function SunClockFace({
   return (
     <svg
       viewBox="0 0 280 280"
-      className="w-60 h-60 sm:w-72 sm:h-72 drop-shadow-md select-none"
+      className="w-44 h-44 sm:w-64 sm:h-64 drop-shadow-md select-none"
       role="img"
       aria-label={`Sunny Clock showing ${formatClockSpeech(normalizedHour, minute)}`}
     >
@@ -167,6 +171,7 @@ export function SunnyClockScreen({
   initialDifficulty,
   voiceEnabled,
   soundEnabled,
+  audioControls,
   onChangeDifficulty,
   onRoundComplete,
   onGentleRetry,
@@ -202,7 +207,7 @@ export function SunnyClockScreen({
         'clock',
         mode === 'quiz'
           ? round.prompt
-          : `Right now it is ${formatClockSpeech(exploreHour, exploreMinute)}!`,
+          : `It is ${formatClockSpeech(exploreHour, exploreMinute)}!`,
         voiceEnabled
       );
       return;
@@ -210,8 +215,11 @@ export function SunnyClockScreen({
     if (mode === 'quiz') {
       speakFeedback('next', voiceEnabled, { thenText: round.prompt });
     } else {
-      speakText(
-        `Play with the Sunny Clock! Right now it is ${formatClockSpeech(exploreHour, exploreMinute)}!`,
+      speakSequence(
+        [
+          { clipId: 'clock_explore_intro', fallbackText: 'Play with the Sunny Clock!' },
+          `It is ${formatClockSpeech(exploreHour, exploreMinute)}!`,
+        ],
         voiceEnabled
       );
     }
@@ -301,261 +309,260 @@ export function SunnyClockScreen({
     speakText(`It is ${formatClockSpeech(nextH, nextM)}!`, true);
   };
 
-  return (
-    <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 pb-10 pt-2">
-      {/* Top Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5 bg-[#FFF7ED] p-1.5 rounded-2xl border-2 border-[#FED7AA]">
-            <button
-              type="button"
-              onClick={() => {
-                setMode('quiz');
-                startFreshSeries(difficulty);
-              }}
-              className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
-                mode === 'quiz' ? 'bg-[#EA580C] text-white' : 'text-[#9A3412]'
-              }`}
-            >
-              Clock Quiz
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('explore')}
-              className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-sm cursor-pointer ${
-                mode === 'explore' ? 'bg-[#EA580C] text-white' : 'text-[#9A3412]'
-              }`}
-            >
-              Play Clock
-            </button>
-          </div>
-
-          {mode === 'quiz' && (
-            <>
-              <RoundProgressBar
-                currentStep={step}
-                totalSteps={ROUND_LENGTH}
-                completedCount={completed}
-              />
-              <div className="flex items-center gap-1 bg-[#FFFBEB] p-1 rounded-2xl border-2 border-[#FDE68A]">
-                <button
-                  type="button"
-                  onClick={() => startFreshSeries('easy')}
-                  className={`px-3 py-1 rounded-xl font-display font-bold text-xs sm:text-sm cursor-pointer ${
-                    difficulty === 'easy'
-                      ? 'bg-[#EA580C] text-white'
-                      : 'text-[#9A3412]'
-                  }`}
-                >
-                  O&apos;Clock
-                </button>
-                <button
-                  type="button"
-                  onClick={() => startFreshSeries('medium')}
-                  className={`px-3 py-1 rounded-xl font-display font-bold text-xs sm:text-sm cursor-pointer ${
-                    difficulty === 'medium'
-                      ? 'bg-[#EA580C] text-white'
-                      : 'text-[#9A3412]'
-                  }`}
-                >
-                  Half &amp; Quarter
-                </button>
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {mode === 'quiz' && (
-            <button
-              type="button"
-              onClick={() => {
-                setMood('hint');
-                setFeedback(round.hint);
-                speakText(round.hint, true);
-              }}
-              className="toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-sm sm:text-base border-2 border-[#FBBF24] shadow-[0_4px_0_#D97706] cursor-pointer"
-            >
-              <Lightbulb className="w-5 h-5" />
-              <span>Hint</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() =>
-              mode === 'quiz'
-                ? speakText(round.prompt, true)
-                : speakText(`It is ${formatClockSpeech(exploreHour, exploreMinute)}!`, true)
-            }
-            className="toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-sm sm:text-base border-2 border-[#7DD3FC] shadow-[0_4px_0_#38BDF8] cursor-pointer"
-          >
-            <Volume2 className="w-5 h-5" />
-            <span>{mode === 'quiz' ? 'Listen' : 'Say Time'}</span>
-          </button>
-        </div>
+  const bottomControls = (
+    <>
+      <div className="flex items-center gap-1 bg-[#FFF7ED] p-1 rounded-xl border border-[#FED7AA]">
+        <button
+          type="button"
+          onClick={() => {
+            setMode('quiz');
+            startFreshSeries(difficulty);
+          }}
+          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+            mode === 'quiz' ? 'bg-[#EA580C] text-white' : 'text-[#9A3412]'
+          }`}
+        >
+          Clock Quiz
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('explore')}
+          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+            mode === 'explore' ? 'bg-[#EA580C] text-white' : 'text-[#9A3412]'
+          }`}
+        >
+          Play Clock
+        </button>
       </div>
 
-      {/* Main Stage */}
-      <section className="rounded-[32px] bg-[#FFFDF8] border-3 border-[#FDBA74] shadow-[0_10px_0_#EA580C22,0_16px_30px_rgba(74,48,24,0.08)] p-5 sm:p-7">
-        <div className="flex flex-col sm:flex-row items-center gap-4 mb-5">
-          <AnimalCompanion
-            animal={ANIMALS.oliver}
-            mood={mood}
-            bgColor="#FFF7ED"
-            borderColor="#FDBA74"
-            size="sm"
-          />
-          <div className="flex-1 text-center sm:text-left">
-            <h1 className="font-display font-bold text-3xl sm:text-4xl text-[#3A2514]">
-              {mode === 'quiz'
-                ? 'What time does the Sunny Clock show?'
-                : `It is ${formatClockSpeech(exploreHour, exploreMinute)}!`}
-            </h1>
-            <p className="text-[#6B5038] font-bold text-sm sm:text-base mt-1">
-              The short <span className="text-[#C2410C]">orange hand</span> is the hour. The long{' '}
-              <span className="text-[#0F766E]">teal hand</span> is the minutes!
-            </p>
-          </div>
+      {mode === 'quiz' && (
+        <div className="flex items-center gap-1 bg-[#FFFBEB] p-1 rounded-xl border border-[#FDE68A]">
+          <button
+            type="button"
+            onClick={() => startFreshSeries('easy')}
+            className={`px-2 sm:px-2.5 py-1 rounded-lg font-display font-bold text-xs cursor-pointer whitespace-nowrap ${
+              difficulty === 'easy'
+                ? 'bg-[#EA580C] text-white'
+                : 'text-[#9A3412]'
+            }`}
+          >
+            O&apos;Clock
+          </button>
+          <button
+            type="button"
+            onClick={() => startFreshSeries('medium')}
+            className={`px-2 sm:px-2.5 py-1 rounded-lg font-display font-bold text-xs cursor-pointer whitespace-nowrap ${
+              difficulty === 'medium'
+                ? 'bg-[#EA580C] text-white'
+                : 'text-[#9A3412]'
+            }`}
+          >
+            Half/Quarter
+          </button>
         </div>
+      )}
 
-        <div className="flex flex-col md:flex-row items-center justify-center gap-6 md:gap-10">
-          {/* Analog Sun Clock */}
-          <div className="flex flex-col items-center gap-3">
-            <SunClockFace
-              hour={mode === 'quiz' ? round.hour : exploreHour}
-              minute={mode === 'quiz' ? round.minute : exploreMinute}
-              highlight={mode === 'quiz' && status === 'success'}
-            />
-            {mode === 'explore' && (
-              <div className="px-5 py-2 rounded-2xl bg-[#FEF3C7] border-3 border-[#F59E0B] font-display font-bold text-3xl text-[#92400E] tabular-nums flex items-center gap-2">
-                <Sun className="w-6 h-6 text-[#D97706]" />
-                <span data-testid="explore-clock-time">
-                  {formatClockDigital(exploreHour, exploreMinute)}
-                </span>
+      {mode === 'quiz' && (
+        <button
+          type="button"
+          onClick={() => {
+            setMood('hint');
+            setFeedback(round.hint);
+            speakText(round.hint, true);
+          }}
+          className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
+        >
+          <Lightbulb className="w-4 h-4" />
+          <span>Hint</span>
+        </button>
+      )}
+
+      <button
+        type="button"
+        onClick={() =>
+          mode === 'quiz'
+            ? speakText(round.prompt, true)
+            : speakText(`It is ${formatClockSpeech(exploreHour, exploreMinute)}!`, true)
+        }
+        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
+      >
+        <Volume2 className="w-4 h-4" />
+        <span>{mode === 'quiz' ? 'Listen' : 'Say Time'}</span>
+      </button>
+    </>
+  );
+
+  return (
+    <>
+      <GameLayoutShell bottomControls={bottomControls} audioControls={audioControls}>
+        <section className="rounded-[28px] bg-[#FFFDF8] border-3 border-[#FDBA74] shadow-[0_8px_0_#EA580C22,0_14px_24px_rgba(74,48,24,0.08)] p-3 sm:p-5 flex flex-col gap-3">
+          {/* Compact Top Play Header */}
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <AnimalCompanion
+                animal={ANIMALS.oliver}
+                mood={mood}
+                bgColor="#FFF7ED"
+                borderColor="#FDBA74"
+                size="sm"
+              />
+              <h1 className="font-display font-bold text-lg sm:text-3xl text-[#3A2514] leading-tight">
+                {mode === 'quiz'
+                  ? 'What time does the Sunny Clock show?'
+                  : `It is ${formatClockSpeech(exploreHour, exploreMinute)}!`}
+              </h1>
+            </div>
+
+            {mode === 'quiz' && (
+              <div className="self-end sm:self-auto shrink-0">
+                <RoundProgressBar
+                  currentStep={step}
+                  totalSteps={ROUND_LENGTH}
+                  completedCount={completed}
+                  compact
+                />
               </div>
             )}
           </div>
 
-          {/* Right side: Quiz choices or Explore controls */}
-          {mode === 'quiz' ? (
-            <div className="flex flex-col items-center gap-4 w-full max-w-[320px]">
-              <div className="grid grid-cols-1 gap-3.5 w-full">
-                {round.choices.map((choice) => {
-                  const isWinner =
-                    status === 'success' &&
-                    choice.hour === round.hour &&
-                    choice.minute === round.minute;
-                  const isWrong = wrongLabel === choice.label;
-                  return (
-                    <button
-                      key={choice.label}
-                      type="button"
-                      onClick={() => handlePickChoice(choice)}
-                      data-testid={`clock-choice-${choice.label}`}
-                      className={`toy-btn w-full py-4 px-5 rounded-3xl border-4 flex items-center justify-between cursor-pointer ${
-                        isWinner
-                          ? 'bg-[#22C55E] text-white border-white shadow-[0_7px_0_#15803D] scale-[1.03]'
-                          : isWrong
-                            ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_6px_0_#D97706] anim-wiggle'
-                            : 'bg-[#FFF7ED] text-[#3A2514] border-[#FB923C] shadow-[0_6px_0_#EA580C55]'
-                      }`}
-                    >
-                      <span className="font-display font-bold text-3xl tabular-nums">
-                        {choice.label}
-                      </span>
-                      <span className="font-display font-semibold text-base opacity-85">
-                        {choice.spoken}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {feedback && (
-                <div
-                  className={`w-full rounded-2xl px-5 py-3 font-display font-bold text-base sm:text-lg border-2 text-center anim-pop-in ${
-                    status === 'success'
-                      ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
-                      : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
-                  }`}
-                >
-                  {feedback}
+          <div className="flex flex-col md:flex-row items-center justify-center gap-3.5 sm:gap-8">
+            {/* Analog Sun Clock */}
+            <div className="flex flex-col items-center gap-2">
+              <SunClockFace
+                hour={mode === 'quiz' ? round.hour : exploreHour}
+                minute={mode === 'quiz' ? round.minute : exploreMinute}
+                highlight={mode === 'quiz' && status === 'success'}
+              />
+              {mode === 'explore' && (
+                <div className="px-4 py-1 rounded-2xl bg-[#FEF3C7] border-3 border-[#F59E0B] font-display font-bold text-2xl sm:text-3xl text-[#92400E] tabular-nums flex items-center gap-1.5">
+                  <Sun className="w-5 h-5 text-[#D97706]" />
+                  <span data-testid="explore-clock-time">
+                    {formatClockDigital(exploreHour, exploreMinute)}
+                  </span>
                 </div>
               )}
-
-              {status === 'success' && completed < ROUND_LENGTH && (
-                <button
-                  type="button"
-                  onClick={advanceQuestion}
-                  className="toy-btn w-full flex items-center justify-center gap-2 px-6 py-4 rounded-3xl bg-[#10B981] text-white font-display font-bold text-2xl border-4 border-white shadow-[0_7px_0_#047857] cursor-pointer"
-                >
-                  <StarIcon className="w-7 h-7" />
-                  <span>Next Time!</span>
-                </button>
-              )}
             </div>
-          ) : (
-            <div className="flex flex-col items-stretch gap-3.5 w-full max-w-[300px]">
-              <div className="grid grid-cols-2 gap-3">
+
+            {/* Right side: Quiz choices or Explore controls */}
+            {mode === 'quiz' ? (
+              <div className="flex flex-col items-center gap-2.5 w-full max-w-[320px]">
+                <div className="grid grid-cols-1 gap-2 sm:gap-3 w-full">
+                  {round.choices.map((choice) => {
+                    const isWinner =
+                      status === 'success' &&
+                      choice.hour === round.hour &&
+                      choice.minute === round.minute;
+                    const isWrong = wrongLabel === choice.label;
+                    return (
+                      <button
+                        key={choice.label}
+                        type="button"
+                        onClick={() => handlePickChoice(choice)}
+                        data-testid={`clock-choice-${choice.label}`}
+                        className={`toy-btn w-full py-2.5 sm:py-3.5 px-4 rounded-2xl sm:rounded-3xl border-3 sm:border-4 flex items-center justify-between cursor-pointer ${
+                          isWinner
+                            ? 'bg-[#22C55E] text-white border-white shadow-[0_6px_0_#15803D] scale-[1.02]'
+                            : isWrong
+                              ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
+                              : 'bg-[#FFF7ED] text-[#3A2514] border-[#FB923C] shadow-[0_5px_0_#EA580C55]'
+                        }`}
+                      >
+                        <span className="font-display font-bold text-2xl sm:text-3xl tabular-nums">
+                          {choice.label}
+                        </span>
+                        <span className="font-display font-semibold text-sm sm:text-base opacity-85">
+                          {choice.spoken}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {feedback && (
+                  <div
+                    className={`w-full rounded-2xl px-4 py-2 font-display font-bold text-sm sm:text-base border-2 text-center anim-pop-in ${
+                      status === 'success'
+                        ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
+                        : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
+                    }`}
+                  >
+                    {feedback}
+                  </div>
+                )}
+
+                {status === 'success' && completed < ROUND_LENGTH && (
+                  <AnimatedNextButton
+                    label="Next Time!"
+                    onClick={advanceQuestion}
+                    voiceEnabled={voiceEnabled}
+                    variant="emerald"
+                    className="w-full"
+                  />
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col items-stretch gap-2.5 w-full max-w-[300px]">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => adjustExplore(-1, 0)}
+                    className="toy-btn flex items-center justify-center gap-1 py-2.5 rounded-2xl bg-[#FFF7ED] text-[#9A3412] font-display font-bold text-sm sm:text-base border-2 border-[#FDBA74] shadow-[0_4px_0_#EA580C33] cursor-pointer"
+                  >
+                    <Minus className="w-4 h-4" />
+                    <span>1 Hour</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => adjustExplore(1, 0)}
+                    className="toy-btn flex items-center justify-center gap-1 py-2.5 rounded-2xl bg-[#EA580C] text-white font-display font-bold text-sm sm:text-base border-2 border-white shadow-[0_4px_0_#9A3412] cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>1 Hour</span>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => adjustExplore(0, -15)}
+                    className="toy-btn flex items-center justify-center gap-1 py-2.5 rounded-2xl bg-[#F0FDFA] text-[#115E59] font-display font-bold text-sm sm:text-base border-2 border-[#5EEAD4] shadow-[0_4px_0_#0D948833] cursor-pointer"
+                  >
+                    <Minus className="w-4 h-4" />
+                    <span>15 Min</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => adjustExplore(0, 15)}
+                    className="toy-btn flex items-center justify-center gap-1 py-2.5 rounded-2xl bg-[#0D9488] text-white font-display font-bold text-sm sm:text-base border-2 border-white shadow-[0_4px_0_#115E59] cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>15 Min</span>
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => adjustExplore(-1, 0)}
-                  className="toy-btn flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-[#FFF7ED] text-[#9A3412] font-display font-bold text-base border-2 border-[#FDBA74] shadow-[0_5px_0_#EA580C33] cursor-pointer"
+                  onClick={() => adjustExplore(0, 30)}
+                  className="toy-btn py-2.5 rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-sm sm:text-base border-2 border-[#FBBF24] shadow-[0_4px_0_#D97706] cursor-pointer"
                 >
-                  <Minus className="w-5 h-5" />
-                  <span>1 Hour</span>
+                  + Half Hour (30 Min)
                 </button>
+
                 <button
                   type="button"
-                  onClick={() => adjustExplore(1, 0)}
-                  className="toy-btn flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-[#EA580C] text-white font-display font-bold text-base border-2 border-white shadow-[0_5px_0_#9A3412] cursor-pointer"
+                  onClick={() => {
+                    setMode('quiz');
+                    startFreshSeries(difficulty);
+                  }}
+                  className="toy-btn py-3 rounded-2xl bg-[#10B981] text-white font-display font-bold text-lg sm:text-xl border-3 border-white shadow-[0_5px_0_#047857] cursor-pointer"
                 >
-                  <Plus className="w-5 h-5" />
-                  <span>1 Hour</span>
+                  Try Clock Quiz!
                 </button>
               </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => adjustExplore(0, -15)}
-                  className="toy-btn flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-[#F0FDFA] text-[#115E59] font-display font-bold text-base border-2 border-[#5EEAD4] shadow-[0_5px_0_#0D948833] cursor-pointer"
-                >
-                  <Minus className="w-5 h-5" />
-                  <span>15 Min</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => adjustExplore(0, 15)}
-                  className="toy-btn flex items-center justify-center gap-1.5 py-3.5 rounded-2xl bg-[#0D9488] text-white font-display font-bold text-base border-2 border-white shadow-[0_5px_0_#115E59] cursor-pointer"
-                >
-                  <Plus className="w-5 h-5" />
-                  <span>15 Min</span>
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => adjustExplore(0, 30)}
-                className="toy-btn py-3.5 rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-base border-2 border-[#FBBF24] shadow-[0_5px_0_#D97706] cursor-pointer"
-              >
-                + Half Hour (30 Min)
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('quiz');
-                  startFreshSeries(difficulty);
-                }}
-                className="toy-btn mt-2 py-4 rounded-3xl bg-[#10B981] text-white font-display font-bold text-xl border-4 border-white shadow-[0_7px_0_#047857] cursor-pointer"
-              >
-                Try Clock Quiz!
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
+            )}
+          </div>
+        </section>
+      </GameLayoutShell>
 
       {showFinale && (
         <RoundCelebration
@@ -568,6 +575,6 @@ export function SunnyClockScreen({
           onGoHub={onGoHub}
         />
       )}
-    </main>
+    </>
   );
 }

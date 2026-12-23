@@ -120,7 +120,7 @@ export function RoundCelebration({
           <button
             type="button"
             onClick={onGoHub}
-            className="toy-btn w-full sm:w-auto flex items-center justify-center gap-2 px-7 py-4 rounded-3xl bg-[#F97316] text-white font-display font-bold text-xl border-4 border-white shadow-[0_6px_0_#C2410C] cursor-pointer"
+            className="toy-btn anim-next-bounce w-full sm:w-auto flex items-center justify-center gap-2 px-7 py-4 rounded-3xl bg-[#F97316] text-white font-display font-bold text-xl border-4 border-white shadow-[0_6px_0_#C2410C] ring-4 ring-[#FDBA74]/70 cursor-pointer"
           >
             <Home className="w-6 h-6" strokeWidth={2.8} />
             <span>Pick a Game</span>

@@ -1,154 +1,340 @@
-# Sunny Paws Math — Voice Recording Script
+# Sunny Paws Math — Missing & Hosted Voice Script
 
-This document lists **all 43 labeled voice clips** used offline by **Sunny Paws Math**, along with the exact filename and audio format needed so they drop straight into `public/audio/voices/`.
+- **Total static/enumerable clips in app catalog:** **345**
+- **Already saved in `public/audio/voices/`:** **65** (Numbers 0–10, 10 Game Guides, 6 Praise, 4 Retry, 3 Next, 2 Milestones, 6 UI clips, 3 Voice samples, 8 Friend stories, and 12 Sunny Clock clips)
+- **Missing clips listed below for recording:** **280**
 
-- **Already saved (AI-generated):** `6` clips (`num_0`, `num_1`, `num_2`, `num_3`, `ui_hub_welcome`, `sample_sunny`)
-- **Still needed:** `37` clips
-- **Tip:** You can record **just the 37 `[NEEDED]` clips**, or record **all 43 clips** if you want every number, menu, and puzzle prompt to share the exact same consistent human voice.
+## Format & Drop-in Instructions
+- Save each clip with the exact `<id>.mp3` filename below inside `public/audio/voices/`.
+- Format: Mono MP3 (or WAV/M4A for conversion), 24–48 kHz, 56–128 kbps.
+- After adding files, run `npm run sync:voices` (or rebuild) so offline downloads & `manifest.json` pick them up automatically.
 
----
+## UI & Sticker Book (27 clips)
 
-## Audio Format & Naming Requirements
-
-| Setting | Required / Recommended |
+| Filename | Exact Text to Speak |
 | :--- | :--- |
-| **File Naming** | Exact `<label>.mp3` matching the Label column below (lowercase, underscores, e.g. `praise_1.mp3`) |
-| **Target Folder** | `public/audio/voices/` |
-| **Format** | **MP3 (`.mp3`)** *(If recording in `.wav` or `.m4a` is easier for you, upload those with the exact `<label>` name and we can batch-convert them to `.mp3`.)* |
-| **Channels** | Mono (`1` channel) |
-| **Sample Rate** | `24000 Hz` (or `44100 Hz` / `48000 Hz`) |
-| **Bitrate** | `56 kbps` – `128 kbps` |
-| **Trimming / Volume** | Trim silence before/after each clip (~0.1–0.2s padding) and normalize so volume feels even across all clips. |
-| **Delivery Style** | Warm, cheerful, smiling, clear articulation suited for a 5-year-old child—unhurried pace with natural pauses. |
+| `sticker_st_apple.mp3` | Rosy Apple |
+| `sticker_st_sun.mp3` | Sunny Smile |
+| `sticker_st_carrot.mp3` | Crunchy Carrot |
+| `sticker_st_butterfly.mp3` | Flutter Friend |
+| `sticker_st_berry.mp3` | Sweet Berry |
+| `sticker_st_bee.mp3` | Buzzy Bee |
+| `sticker_st_mushroom.mp3` | Cozy Toadstool |
+| `sticker_st_acorn.mp3` | Lucky Acorn |
+| `sticker_st_balloon.mp3` | Party Balloon |
+| `sticker_st_cupcake.mp3` | Star Cupcake |
+| `sticker_st_rainbow.mp3` | Happy Rainbow |
+| `sticker_st_crown.mp3` | Math Crown |
+| `sticker_kit_pip.mp3` | Pip Bunny |
+| `sticker_kit_barnaby.mp3` | Barnaby Bear |
+| `sticker_kit_milo.mp3` | Milo Fox |
+| `sticker_kit_oliver.mp3` | Oliver Owl |
+| `sticker_kit_oak_tree.mp3` | Oak Tree |
+| `sticker_kit_pine_tree.mp3` | Pine Tree |
+| `sticker_kit_bluebird.mp3` | Bluebird |
+| `sticker_kit_robin.mp3` | Songbird |
+| `sticker_kit_honeybee.mp3` | Honeybee |
+| `sticker_kit_ladybug.mp3` | Ladybug |
+| `sticker_kit_caterpillar.mp3` | Wiggly Bug |
+| `sticker_kit_snail.mp3` | Garden Snail |
+| `sticker_kit_dragonfly.mp3` | Dragonfly |
+| `sticker_kit_sunflower.mp3` | Sunflower |
+| `sticker_kit_clover.mp3` | Clover Patch |
 
----
+## Basket Count (60 clips)
 
-## 1. Numbers (`0` to `10`)
+| Filename | Exact Text to Speak |
+| :--- | :--- |
+| `count_1_apple.mp3` | Put 1 apple in the basket! |
+| `count_1_carrot.mp3` | Put 1 carrot in the basket! |
+| `count_1_berry.mp3` | Put 1 berry in the basket! |
+| `count_1_acorn.mp3` | Put 1 acorn in the basket! |
+| `count_1_starCookie.mp3` | Put 1 cookie in the basket! |
+| `count_1_daisy.mp3` | Put 1 flower in the basket! |
+| `count_2_apple.mp3` | Put 2 apples in the basket! |
+| `count_2_carrot.mp3` | Put 2 carrots in the basket! |
+| `count_2_berry.mp3` | Put 2 berries in the basket! |
+| `count_2_acorn.mp3` | Put 2 acorns in the basket! |
+| `count_2_starCookie.mp3` | Put 2 cookies in the basket! |
+| `count_2_daisy.mp3` | Put 2 flowers in the basket! |
+| `count_3_apple.mp3` | Put 3 apples in the basket! |
+| `count_3_carrot.mp3` | Put 3 carrots in the basket! |
+| `count_3_berry.mp3` | Put 3 berries in the basket! |
+| `count_3_acorn.mp3` | Put 3 acorns in the basket! |
+| `count_3_starCookie.mp3` | Put 3 cookies in the basket! |
+| `count_3_daisy.mp3` | Put 3 flowers in the basket! |
+| `count_4_apple.mp3` | Put 4 apples in the basket! |
+| `count_4_carrot.mp3` | Put 4 carrots in the basket! |
+| `count_4_berry.mp3` | Put 4 berries in the basket! |
+| `count_4_acorn.mp3` | Put 4 acorns in the basket! |
+| `count_4_starCookie.mp3` | Put 4 cookies in the basket! |
+| `count_4_daisy.mp3` | Put 4 flowers in the basket! |
+| `count_5_apple.mp3` | Put 5 apples in the basket! |
+| `count_5_carrot.mp3` | Put 5 carrots in the basket! |
+| `count_5_berry.mp3` | Put 5 berries in the basket! |
+| `count_5_acorn.mp3` | Put 5 acorns in the basket! |
+| `count_5_starCookie.mp3` | Put 5 cookies in the basket! |
+| `count_5_daisy.mp3` | Put 5 flowers in the basket! |
+| `count_6_apple.mp3` | Put 6 apples in the basket! |
+| `count_6_carrot.mp3` | Put 6 carrots in the basket! |
+| `count_6_berry.mp3` | Put 6 berries in the basket! |
+| `count_6_acorn.mp3` | Put 6 acorns in the basket! |
+| `count_6_starCookie.mp3` | Put 6 cookies in the basket! |
+| `count_6_daisy.mp3` | Put 6 flowers in the basket! |
+| `count_7_apple.mp3` | Put 7 apples in the basket! |
+| `count_7_carrot.mp3` | Put 7 carrots in the basket! |
+| `count_7_berry.mp3` | Put 7 berries in the basket! |
+| `count_7_acorn.mp3` | Put 7 acorns in the basket! |
+| `count_7_starCookie.mp3` | Put 7 cookies in the basket! |
+| `count_7_daisy.mp3` | Put 7 flowers in the basket! |
+| `count_8_apple.mp3` | Put 8 apples in the basket! |
+| `count_8_carrot.mp3` | Put 8 carrots in the basket! |
+| `count_8_berry.mp3` | Put 8 berries in the basket! |
+| `count_8_acorn.mp3` | Put 8 acorns in the basket! |
+| `count_8_starCookie.mp3` | Put 8 cookies in the basket! |
+| `count_8_daisy.mp3` | Put 8 flowers in the basket! |
+| `count_9_apple.mp3` | Put 9 apples in the basket! |
+| `count_9_carrot.mp3` | Put 9 carrots in the basket! |
+| `count_9_berry.mp3` | Put 9 berries in the basket! |
+| `count_9_acorn.mp3` | Put 9 acorns in the basket! |
+| `count_9_starCookie.mp3` | Put 9 cookies in the basket! |
+| `count_9_daisy.mp3` | Put 9 flowers in the basket! |
+| `count_10_apple.mp3` | Put 10 apples in the basket! |
+| `count_10_carrot.mp3` | Put 10 carrots in the basket! |
+| `count_10_berry.mp3` | Put 10 berries in the basket! |
+| `count_10_acorn.mp3` | Put 10 acorns in the basket! |
+| `count_10_starCookie.mp3` | Put 10 cookies in the basket! |
+| `count_10_daisy.mp3` | Put 10 flowers in the basket! |
 
-Used for instant tap-counting feedback across Basket Count, Finger Fun, Add Together, Take Away, and Number Order.
+## Finger Fun (25 clips)
 
-| Status | Label | Filename | Exact Text to Speak |
-| :---: | :--- | :--- | :--- |
-| Saved | `num_0` | `num_0.mp3` | Zero |
-| Saved | `num_1` | `num_1.mp3` | One |
-| Saved | `num_2` | `num_2.mp3` | Two |
-| Saved | `num_3` | `num_3.mp3` | Three |
-| **NEEDED** | `num_4` | `num_4.mp3` | Four |
-| **NEEDED** | `num_5` | `num_5.mp3` | Five |
-| **NEEDED** | `num_6` | `num_6.mp3` | Six |
-| **NEEDED** | `num_7` | `num_7.mp3` | Seven |
-| **NEEDED** | `num_8` | `num_8.mp3` | Eight |
-| **NEEDED** | `num_9` | `num_9.mp3` | Nine |
-| **NEEDED** | `num_10` | `num_10.mp3` | Ten |
+| Filename | Exact Text to Speak |
+| :--- | :--- |
+| `finger_explore_prompt.mp3` | Tap any finger or pick a number to count with Barnaby! |
+| `finger_quiz_prompt.mp3` | How many fingers are up? |
+| `finger_zero_up.mp3` | Zero fingers up! |
+| `finger_retry_hint.mp3` | Count the numbered fingers together! |
+| `finger_up_0.mp3` | zero fingers are up! |
+| `finger_up_1.mp3` | One finger is up! |
+| `finger_up_2.mp3` | two fingers are up! |
+| `finger_up_3.mp3` | three fingers are up! |
+| `finger_up_4.mp3` | four fingers are up! |
+| `finger_up_5.mp3` | five fingers are up! |
+| `finger_up_6.mp3` | six fingers are up! |
+| `finger_up_7.mp3` | seven fingers are up! |
+| `finger_up_8.mp3` | eight fingers are up! |
+| `finger_up_9.mp3` | nine fingers are up! |
+| `finger_up_10.mp3` | ten fingers are up! |
+| `finger_hint_1.mp3` | Count the yellow numbers above each raised finger from 1 up to 1! |
+| `finger_hint_2.mp3` | Count the yellow numbers above each raised finger from 1 up to 2! |
+| `finger_hint_3.mp3` | Count the yellow numbers above each raised finger from 1 up to 3! |
+| `finger_hint_4.mp3` | Count the yellow numbers above each raised finger from 1 up to 4! |
+| `finger_hint_5.mp3` | Count the yellow numbers above each raised finger from 1 up to 5! |
+| `finger_hint_6.mp3` | Count the yellow numbers above each raised finger from 1 up to 6! |
+| `finger_hint_7.mp3` | Count the yellow numbers above each raised finger from 1 up to 7! |
+| `finger_hint_8.mp3` | Count the yellow numbers above each raised finger from 1 up to 8! |
+| `finger_hint_9.mp3` | Count the yellow numbers above each raised finger from 1 up to 9! |
+| `finger_hint_10.mp3` | Count the yellow numbers above each raised finger from 1 up to 10! |
 
----
+## More or Fewer (2 clips)
 
-## 2. Game "How to Play" Guides (10 Games)
+| Filename | Exact Text to Speak |
+| :--- | :--- |
+| `prompt_compare_more.mp3` | Which plate has MORE treats? |
+| `prompt_compare_fewer.mp3` | Which plate has FEWER treats? |
 
-Spoken automatically when a child opens an activity for the first time in a session.
+## Patterns (7 clips)
 
-| Status | Label | Filename | Exact Text to Speak |
-| :---: | :--- | :--- | :--- |
-| **NEEDED** | `guide_counting` | `guide_counting.mp3` | Welcome to Basket Count! Drag the yummy treats into the basket and count along with me! |
-| **NEEDED** | `guide_fingers` | `guide_fingers.mp3` | Welcome to Finger Fun! Tap the fingers to count, or play the finger quiz with Barnaby! |
-| **NEEDED** | `guide_addition` | `guide_addition.mp3` | Welcome to Add Together! Count both groups of treats and tap how many there are all together! |
-| **NEEDED** | `guide_subtraction` | `guide_subtraction.mp3` | Welcome to Take Away! Watch how many treats fly away, then tap how many are left! |
-| **NEEDED** | `guide_compare` | `guide_compare.mp3` | Welcome to More or Fewer! Look at both plates, count the treats, and tap the right answer! |
-| **NEEDED** | `guide_patterns` | `guide_patterns.mp3` | Welcome to Patterns! Say the picture pattern out loud and tap what comes next! |
-| **NEEDED** | `guide_shapes` | `guide_shapes.mp3` | Welcome to Shape Match! Listen carefully and tap the smiling shape that matches! |
-| **NEEDED** | `guide_order` | `guide_order.mp3` | Welcome to Number Order! Tap the stones from smallest number to biggest number to build the bridge! |
-| **NEEDED** | `guide_tracing` | `guide_tracing.mp3` | Welcome to Number Trace! Start at the golden star and follow the dotted line to trace the number! |
-| **NEEDED** | `guide_clock` | `guide_clock.mp3` | Welcome to Sunny Clock! The short orange hand is the hour, and the long teal hand is the minutes. Tap the matching time! |
+| Filename | Exact Text to Speak |
+| :--- | :--- |
+| `prompt_patterns.mp3` | What comes next in the pattern? |
+| `item_apple.mp3` | apple |
+| `item_carrot.mp3` | carrot |
+| `item_berry.mp3` | berry |
+| `item_acorn.mp3` | acorn |
+| `item_starCookie.mp3` | cookie |
+| `item_daisy.mp3` | flower |
 
----
+## Shape Match (32 clips)
 
-## 3. Praise & Appreciation (Correct Answers)
+| Filename | Exact Text to Speak |
+| :--- | :--- |
+| `shape_find_circle.mp3` | Find the Circle! |
+| `shape_trait_circle.mp3` | Which shape is this? It is round like a ball with zero corners. |
+| `shape_hint_circle.mp3` | Look closely! It is round like a ball with zero corners. That is the Circle. |
+| `shape_wrong_circle.mp3` | That is a Circle. |
+| `shape_find_square.mp3` | Find the Square! |
+| `shape_trait_square.mp3` | Which shape is this? It has 4 equal sides and 4 corners. |
+| `shape_hint_square.mp3` | Look closely! It has 4 equal sides and 4 corners. That is the Square. |
+| `shape_wrong_square.mp3` | That is a Square. |
+| `shape_find_triangle.mp3` | Find the Triangle! |
+| `shape_trait_triangle.mp3` | Which shape is this? Count its pointy corners: 1, 2, 3! |
+| `shape_hint_triangle.mp3` | Look closely! Count its pointy corners: 1, 2, 3! That is the Triangle. |
+| `shape_wrong_triangle.mp3` | That is a Triangle. |
+| `shape_find_star.mp3` | Find the Star! |
+| `shape_trait_star.mp3` | Which shape is this? It sparkles with 5 pointy arms. |
+| `shape_hint_star.mp3` | Look closely! It sparkles with 5 pointy arms. That is the Star. |
+| `shape_wrong_star.mp3` | That is a Star. |
+| `shape_find_heart.mp3` | Find the Heart! |
+| `shape_trait_heart.mp3` | Which shape is this? It is rounded on top and pointy at the bottom. |
+| `shape_hint_heart.mp3` | Look closely! It is rounded on top and pointy at the bottom. That is the Heart. |
+| `shape_wrong_heart.mp3` | That is a Heart. |
+| `shape_find_diamond.mp3` | Find the Diamond! |
+| `shape_trait_diamond.mp3` | Which shape is this? It looks like a flying kite with 4 corners. |
+| `shape_hint_diamond.mp3` | Look closely! It looks like a flying kite with 4 corners. That is the Diamond. |
+| `shape_wrong_diamond.mp3` | That is a Diamond. |
+| `shape_find_oval.mp3` | Find the Oval! |
+| `shape_trait_oval.mp3` | Which shape is this? It is stretched like a friendly egg. |
+| `shape_hint_oval.mp3` | Look closely! It is stretched like a friendly egg. That is the Oval. |
+| `shape_wrong_oval.mp3` | That is an Oval. |
+| `shape_find_rectangle.mp3` | Find the Rectangle! |
+| `shape_trait_rectangle.mp3` | Which shape is this? It has 4 corners with 2 long sides and 2 short sides. |
+| `shape_hint_rectangle.mp3` | Look closely! It has 4 corners with 2 long sides and 2 short sides. That is the Rectangle. |
+| `shape_wrong_rectangle.mp3` | That is a Rectangle. |
 
-Played at random whenever a child solves a puzzle correctly.
+## Number Order (21 clips)
 
-| Status | Label | Filename | Exact Text to Speak |
-| :---: | :--- | :--- | :--- |
-| **NEEDED** | `praise_1` | `praise_1.mp3` | Yay! You did it! |
-| **NEEDED** | `praise_2` | `praise_2.mp3` | Awesome counting! |
-| **NEEDED** | `praise_3` | `praise_3.mp3` | Super star job! |
-| **NEEDED** | `praise_4` | `praise_4.mp3` | Hooray! That is right! |
-| **NEEDED** | `praise_5` | `praise_5.mp3` | High five, math friend! |
-| **NEEDED** | `praise_6` | `praise_6.mp3` | Wonderful job! You earned a star! |
+| Filename | Exact Text to Speak |
+| :--- | :--- |
+| `prompt_order.mp3` | Tap the numbers from smallest to biggest! |
+| `order_retry_1.mp3` | Look for the smallest number left: 1! |
+| `order_retry_2.mp3` | Look for the smallest number left: 2! |
+| `order_retry_3.mp3` | Look for the smallest number left: 3! |
+| `order_retry_4.mp3` | Look for the smallest number left: 4! |
+| `order_retry_5.mp3` | Look for the smallest number left: 5! |
+| `order_retry_6.mp3` | Look for the smallest number left: 6! |
+| `order_retry_7.mp3` | Look for the smallest number left: 7! |
+| `order_retry_8.mp3` | Look for the smallest number left: 8! |
+| `order_retry_9.mp3` | Look for the smallest number left: 9! |
+| `order_retry_10.mp3` | Look for the smallest number left: 10! |
+| `order_hint_1.mp3` | Next smallest number is 1! |
+| `order_hint_2.mp3` | Next smallest number is 2! |
+| `order_hint_3.mp3` | Next smallest number is 3! |
+| `order_hint_4.mp3` | Next smallest number is 4! |
+| `order_hint_5.mp3` | Next smallest number is 5! |
+| `order_hint_6.mp3` | Next smallest number is 6! |
+| `order_hint_7.mp3` | Next smallest number is 7! |
+| `order_hint_8.mp3` | Next smallest number is 8! |
+| `order_hint_9.mp3` | Next smallest number is 9! |
+| `order_hint_10.mp3` | Next smallest number is 10! |
 
----
+## Number Trace (20 clips)
 
-## 4. Gentle Retry Encouragement
+| Filename | Exact Text to Speak |
+| :--- | :--- |
+| `trace_prompt_1.mp3` | Trace the number 1! |
+| `trace_prompt_2.mp3` | Trace the number 2! |
+| `trace_prompt_3.mp3` | Trace the number 3! |
+| `trace_prompt_4.mp3` | Trace the number 4! |
+| `trace_prompt_5.mp3` | Trace the number 5! |
+| `trace_prompt_6.mp3` | Trace the number 6! |
+| `trace_prompt_7.mp3` | Trace the number 7! |
+| `trace_prompt_8.mp3` | Trace the number 8! |
+| `trace_prompt_9.mp3` | Trace the number 9! |
+| `trace_prompt_10.mp3` | Trace the number 10! |
+| `trace_hint_1.mp3` | Start at the top star and draw one straight line down! |
+| `trace_hint_2.mp3` | Curve around like a bunny ear, slide down, then go right! |
+| `trace_hint_3.mp3` | Make a round bump on top, then a round bump on the bottom! |
+| `trace_hint_4.mp3` | Down and across to make a seat, then one tall line straight down! |
+| `trace_hint_5.mp3` | Go left across the top, drop down, then make a big round belly! |
+| `trace_hint_6.mp3` | Slide down and curve into a cozy round loop at the bottom! |
+| `trace_hint_7.mp3` | Draw a roof straight across, then slide diagonally down! |
+| `trace_hint_8.mp3` | Make a wiggly S down, then loop right back up to the top star! |
+| `trace_hint_9.mp3` | Draw a round circle on top, then a straight tail right down! |
+| `trace_hint_10.mp3` | First draw a tall 1, then trace a big happy oval 0 next to it! |
 
-Played with warm, reassuring patience when a child taps a wrong answer.
+## Sunny Clock (86 clips)
 
-| Status | Label | Filename | Exact Text to Speak |
-| :---: | :--- | :--- | :--- |
-| **NEEDED** | `retry_1` | `retry_1.mp3` | Almost! Let us try again together! |
-| **NEEDED** | `retry_2` | `retry_2.mp3` | Good try! Give it another tap! |
-| **NEEDED** | `retry_3` | `retry_3.mp3` | So close! Count one by one with me! |
-| **NEEDED** | `retry_4` | `retry_4.mp3` | You got this! Try one more time! |
+| Filename | Exact Text to Speak |
+| :--- | :--- |
+| `prompt_clock.mp3` | What time does the Sunny Clock show? |
+| `clock_time_1_00.mp3` | It is 1 o'clock! |
+| `clock_time_1_15.mp3` | It is quarter past 1! |
+| `clock_time_1_30.mp3` | It is half past 1! |
+| `clock_time_1_45.mp3` | It is quarter to 2! |
+| `clock_time_2_00.mp3` | It is 2 o'clock! |
+| `clock_time_2_15.mp3` | It is quarter past 2! |
+| `clock_time_2_30.mp3` | It is half past 2! |
+| `clock_time_2_45.mp3` | It is quarter to 3! |
+| `clock_time_3_00.mp3` | It is 3 o'clock! |
+| `clock_time_3_15.mp3` | It is quarter past 3! |
+| `clock_time_3_30.mp3` | It is half past 3! |
+| `clock_time_3_45.mp3` | It is quarter to 4! |
+| `clock_time_4_00.mp3` | It is 4 o'clock! |
+| `clock_time_4_15.mp3` | It is quarter past 4! |
+| `clock_time_4_30.mp3` | It is half past 4! |
+| `clock_time_4_45.mp3` | It is quarter to 5! |
+| `clock_time_5_00.mp3` | It is 5 o'clock! |
+| `clock_time_5_15.mp3` | It is quarter past 5! |
+| `clock_time_5_30.mp3` | It is half past 5! |
+| `clock_time_5_45.mp3` | It is quarter to 6! |
+| `clock_time_6_00.mp3` | It is 6 o'clock! |
+| `clock_time_6_15.mp3` | It is quarter past 6! |
+| `clock_time_6_30.mp3` | It is half past 6! |
+| `clock_time_6_45.mp3` | It is quarter to 7! |
+| `clock_time_7_00.mp3` | It is 7 o'clock! |
+| `clock_time_7_15.mp3` | It is quarter past 7! |
+| `clock_time_7_30.mp3` | It is half past 7! |
+| `clock_time_7_45.mp3` | It is quarter to 8! |
+| `clock_time_8_00.mp3` | It is 8 o'clock! |
+| `clock_time_8_15.mp3` | It is quarter past 8! |
+| `clock_time_8_30.mp3` | It is half past 8! |
+| `clock_time_8_45.mp3` | It is quarter to 9! |
+| `clock_time_9_00.mp3` | It is 9 o'clock! |
+| `clock_time_9_15.mp3` | It is quarter past 9! |
+| `clock_time_9_30.mp3` | It is half past 9! |
+| `clock_time_9_45.mp3` | It is quarter to 10! |
+| `clock_time_10_00.mp3` | It is 10 o'clock! |
+| `clock_time_10_15.mp3` | It is quarter past 10! |
+| `clock_time_10_30.mp3` | It is half past 10! |
+| `clock_time_10_45.mp3` | It is quarter to 11! |
+| `clock_time_11_00.mp3` | It is 11 o'clock! |
+| `clock_time_11_15.mp3` | It is quarter past 11! |
+| `clock_time_11_30.mp3` | It is half past 11! |
+| `clock_time_11_45.mp3` | It is quarter to 12! |
+| `clock_time_12_00.mp3` | It is 12 o'clock! |
+| `clock_time_12_15.mp3` | It is quarter past 12! |
+| `clock_time_12_30.mp3` | It is half past 12! |
+| `clock_time_12_45.mp3` | It is quarter to 1! |
+| `clock_hint_2_00.mp3` | The long minute hand points up to 12, and the short hour hand points to 2. That means 2 o'clock! |
+| `clock_hint_2_15.mp3` | Look at the short hour hand near 2 and the long minute hand at 3. That is quarter past 2! |
+| `clock_hint_2_30.mp3` | The long hand points straight down to 6, and the short hand is past 2. That means half past 2! |
+| `clock_hint_2_45.mp3` | Look at the short hour hand near 2 and the long minute hand at 9. That is quarter to 3! |
+| `clock_hint_3_00.mp3` | The long minute hand points up to 12, and the short hour hand points to 3. That means 3 o'clock! |
+| `clock_hint_3_15.mp3` | Look at the short hour hand near 3 and the long minute hand at 3. That is quarter past 3! |
+| `clock_hint_3_30.mp3` | The long hand points straight down to 6, and the short hand is past 3. That means half past 3! |
+| `clock_hint_3_45.mp3` | Look at the short hour hand near 3 and the long minute hand at 9. That is quarter to 4! |
+| `clock_hint_4_00.mp3` | The long minute hand points up to 12, and the short hour hand points to 4. That means 4 o'clock! |
+| `clock_hint_4_15.mp3` | Look at the short hour hand near 4 and the long minute hand at 3. That is quarter past 4! |
+| `clock_hint_4_30.mp3` | The long hand points straight down to 6, and the short hand is past 4. That means half past 4! |
+| `clock_hint_4_45.mp3` | Look at the short hour hand near 4 and the long minute hand at 9. That is quarter to 5! |
+| `clock_hint_5_00.mp3` | The long minute hand points up to 12, and the short hour hand points to 5. That means 5 o'clock! |
+| `clock_hint_5_15.mp3` | Look at the short hour hand near 5 and the long minute hand at 3. That is quarter past 5! |
+| `clock_hint_5_30.mp3` | The long hand points straight down to 6, and the short hand is past 5. That means half past 5! |
+| `clock_hint_5_45.mp3` | Look at the short hour hand near 5 and the long minute hand at 9. That is quarter to 6! |
+| `clock_hint_6_00.mp3` | The long minute hand points up to 12, and the short hour hand points to 6. That means 6 o'clock! |
+| `clock_hint_6_15.mp3` | Look at the short hour hand near 6 and the long minute hand at 3. That is quarter past 6! |
+| `clock_hint_6_30.mp3` | The long hand points straight down to 6, and the short hand is past 6. That means half past 6! |
+| `clock_hint_6_45.mp3` | Look at the short hour hand near 6 and the long minute hand at 9. That is quarter to 7! |
+| `clock_hint_7_00.mp3` | The long minute hand points up to 12, and the short hour hand points to 7. That means 7 o'clock! |
+| `clock_hint_7_15.mp3` | Look at the short hour hand near 7 and the long minute hand at 3. That is quarter past 7! |
+| `clock_hint_7_30.mp3` | The long hand points straight down to 6, and the short hand is past 7. That means half past 7! |
+| `clock_hint_7_45.mp3` | Look at the short hour hand near 7 and the long minute hand at 9. That is quarter to 8! |
+| `clock_hint_8_00.mp3` | The long minute hand points up to 12, and the short hour hand points to 8. That means 8 o'clock! |
+| `clock_hint_8_15.mp3` | Look at the short hour hand near 8 and the long minute hand at 3. That is quarter past 8! |
+| `clock_hint_8_30.mp3` | The long hand points straight down to 6, and the short hand is past 8. That means half past 8! |
+| `clock_hint_8_45.mp3` | Look at the short hour hand near 8 and the long minute hand at 9. That is quarter to 9! |
+| `clock_hint_9_00.mp3` | The long minute hand points up to 12, and the short hour hand points to 9. That means 9 o'clock! |
+| `clock_hint_9_15.mp3` | Look at the short hour hand near 9 and the long minute hand at 3. That is quarter past 9! |
+| `clock_hint_9_30.mp3` | The long hand points straight down to 6, and the short hand is past 9. That means half past 9! |
+| `clock_hint_9_45.mp3` | Look at the short hour hand near 9 and the long minute hand at 9. That is quarter to 10! |
+| `clock_hint_11_45.mp3` | Look at the short hour hand near 11 and the long minute hand at 9. That is quarter to 12! |
+| `clock_hint_12_00.mp3` | The long minute hand points up to 12, and the short hour hand points to 12. That means 12 o'clock! |
+| `clock_hint_12_15.mp3` | Look at the short hour hand near 12 and the long minute hand at 3. That is quarter past 12! |
+| `clock_hint_12_30.mp3` | The long hand points straight down to 6, and the short hand is past 12. That means half past 12! |
+| `clock_hint_12_45.mp3` | Look at the short hour hand near 12 and the long minute hand at 9. That is quarter to 1! |
 
----
-
-## 5. Next Puzzle Transitions
-
-Played when moving to the next round inside a game.
-
-| Status | Label | Filename | Exact Text to Speak |
-| :---: | :--- | :--- | :--- |
-| **NEEDED** | `next_1` | `next_1.mp3` | Here comes the next puzzle! |
-| **NEEDED** | `next_2` | `next_2.mp3` | Ready for the next one? |
-| **NEEDED** | `next_3` | `next_3.mp3` | Awesome! Let us try another fun one! |
-
----
-
-## 6. Milestones & App Screens
-
-Played on welcome screens, sticker book, level-ups, and trophy celebrations.
-
-| Status | Label | Filename | Exact Text to Speak |
-| :---: | :--- | :--- | :--- |
-| **NEEDED** | `milestone_level_up` | `milestone_level_up.mp3` | Level up! You are getting so good at this! |
-| **NEEDED** | `milestone_trophy` | `milestone_trophy.mp3` | Woohoo! You finished all five puzzles and won a shiny trophy! |
-| **NEEDED** | `ui_title_welcome` | `ui_title_welcome.mp3` | Welcome to Sunny Paws Math! Tap Lets Play to start our counting adventure! |
-| Saved | `ui_hub_welcome` | `ui_hub_welcome.mp3` | Hi friend! Pick a fun game to play! |
-| **NEEDED** | `ui_voice_on` | `ui_voice_on.mp3` | Voice guide is on! |
-| **NEEDED** | `ui_sticker_welcome` | `ui_sticker_welcome.mp3` | Welcome to your sticker book! Tap a sticker to hear its name! |
-
----
-
-## 7. Voice Style Previews (Grown-Up Corner)
-
-Played when previewing narrator styles in Grown-Up Corner.
-
-| Status | Label | Filename | Tone Note | Exact Text to Speak |
-| :---: | :--- | :--- | :--- | :--- |
-| Saved | `sample_sunny` | `sample_sunny.mp3` | Warm, cheerful storybook host | Yay! Hi friend! Ready to count and smile together? |
-| **NEEDED** | `sample_playful` | `sample_playful.mp3` | Upbeat, lively & energetic | Woohoo! Let us hop, count, and earn shiny stars! |
-| **NEEDED** | `sample_cozy` | `sample_cozy.mp3` | Soft, calm preschool teacher | Hello little star! Take your time and let us learn together. |
-
----
-
-## 8. Home Screen Animal Friend Stories (8 Clips — 2 per Friend)
-
-Played when a child taps **Pip**, **Barnaby**, **Milo**, or **Oliver** at the bottom of the Home screen (tapping a friend again alternates Story 1 <-> Story 2). Save these in `public/audio/voices/` with the exact filenames below.
-
-| Status | Label | Filename | Character & Voice Style | Exact Story Text to Speak |
-| :---: | :--- | :--- | :--- | :--- |
-| Saved | `story_pip_1` | `story_pip_1.mp3` | **Pip Bunny** — bright, cheerful, lively | Hi, I'm Pip! One sunny morning, I saw a tiny ant carrying a heavy crumb across a puddle. I gently laid a clover leaf like a little bridge so she could cross safely. Later, when my ribbon blew into a thorny bush, that little ant and all her friends carried it right back to me! No matter how small you are, a kind heart makes big magic! |
-| Saved | `story_pip_2` | `story_pip_2.mp3` | **Pip Bunny** — playful, warm wonder | Hop, hop, hello! Yesterday I found two sweet, crunchy carrots in the meadow. One was for me, and I could have eaten both, but I spotted little squirrel looking hungry by the fence. When I shared my extra carrot, we laughed together and planted the carrot tops in the soil! Sharing one treat turns into two big smiles every single time! |
-| Saved | `story_barnaby_1` | `story_barnaby_1.mp3` | **Barnaby Bear** — warm, deep, gentle | Hello, friend, I'm Barnaby Bear! Once I was too sleepy to play when tiny Pip tripped near my paws, but I paused and helped him dust off his knees. The very next week, my honey jar got stuck under a narrow log, and small quick Pip squeezed right in to rescue it! Being gentle and helpful always builds the strongest friendships! |
-| Saved | `story_barnaby_2` | `story_barnaby_2.mp3` | **Barnaby Bear** — cozy, calm, caring | Come close, little buddy! When baby duckling lost her way in the tall grass and felt scared, I didn't rush her. I held out my big warm paw, counted five slow steps together with her, and walked her all the way home to the pond. True strength isn't how loud you roar, it's how kindly you help someone feel safe! |
-| Saved | `story_milo_1` | `story_milo_1.mp3` | **Milo Fox** — curious, upbeat, proud | Hey there, I'm Milo Fox! When I first tried building a pebble bridge over the brook, splash, every stone tumbled right into the water! I almost gave up, until Oliver showed me how to line them up from smallest to biggest. On try number four, our bridge stood strong! Every mistake is just a clue teaching your clever brain how to grow! |
-| Saved | `story_milo_2` | `story_milo_2.mp3` | **Milo Fox** — sincere, warm, honest | Yippee, glad to see you! One afternoon I accidentally knocked over Barnaby's berry basket while chasing butterflies. My paws wanted to hide behind a tree, but my heart told me to tell the truth and say I'm sorry. Together we picked fresh berries, twice as many as before! Telling the truth and helping fix a mess makes trust shine even brighter! |
-| Saved | `story_oliver_1` | `story_oliver_1.mp3` | **Oliver Owl** — wise, soft, melodic | Hoo-hoo, welcome little star, I'm Oliver Owl! One misty evening, the meadow birds couldn't find their oak tree in the dark, and I felt too shy to speak up. Then I remembered, each tiny firefly glows a little, and together they light the whole sky! So I lit my lantern and hooted softly to guide them home. Even one gentle voice can light someone's whole way! |
-| Saved | `story_oliver_2` | `story_oliver_2.mp3` | **Oliver Owl** — calm, thoughtful, soothing | Hoo-hoo, hello dear friend! At first I thought Pip hopped too fast and Barnaby walked too slow. Then one quiet morning I stopped and truly listened: Pip's quick hops woke the morning flowers, and Barnaby's steady paws kept everyone safe on steep hills. When we appreciate what makes each friend special, our whole meadow sings together in harmony! |
-
----
-
-## Quick Checklist Before Handing Files Back
-
-1. Name each file using its exact **Label** (e.g., `guide_counting.mp3`, `story_pip_1.mp3`).
-2. Save as `.mp3` (mono, 24 kHz or 44.1 kHz, 56–128 kbps) — or `.wav`/`.m4a` if you want us to convert them for you.
-3. Place the files into `public/audio/voices/`.
-
+## Dynamic Phrases (Generated at Runtime — No Static File Needed)
+- **Personalized Kid Greetings & Selfie Sticker Saves:** Quotes mentioning the child's typed name (`Hi <name>! Let us play!`, `Awesome selfie sticker, <name>!`, and custom sticker labels).
+- **Random Word Problems (Add Together & Take Away):** Random `Milo found A treats and Pip brought B treats...` and `Oliver had A treats. B flew away!...` combinations.
+- **Live Progress Hints:** Step-by-step hints quoting live board counts (`You have 2 inside. Add 3 more...`, `Count the left plate: ...`).

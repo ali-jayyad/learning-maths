@@ -19,6 +19,7 @@ interface PlayHeaderProps {
   soundEnabled: boolean;
   musicEnabled: boolean;
   showBack?: boolean;
+  compact?: boolean;
   onBack?: () => void;
   onHome: () => void;
   onOpenStickers: () => void;
@@ -36,6 +37,7 @@ export function PlayHeader({
   soundEnabled,
   musicEnabled,
   showBack = false,
+  compact = false,
   onBack,
   onHome,
   onOpenStickers,
@@ -45,6 +47,45 @@ export function PlayHeader({
   onToggleMusic,
 }: PlayHeaderProps) {
   const profileAnimal = ANIMALS[activeProfile.avatar];
+
+  if (compact) {
+    return (
+      <header
+        data-testid="compact-game-header"
+        className="w-full max-w-5xl mx-auto px-2.5 sm:px-6 pt-2 pb-1.5 flex items-center justify-between gap-2 shrink-0"
+      >
+        <div className="flex items-center gap-2 shrink-0">
+          {showBack && onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              aria-label="Back to Games"
+              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-2xl bg-[#FFFDF8] text-[#4A321F] font-display font-semibold text-sm sm:text-base border-2 border-[#E9D7BC] shadow-[0_3px_0_#D8BE99] whitespace-nowrap cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={3} />
+              <span>Games</span>
+            </button>
+          )}
+        </div>
+
+        <h2 className="font-display font-bold text-lg sm:text-2xl text-[#3A251D] tracking-tight truncate text-center">
+          {title}
+        </h2>
+
+        <div
+          className="flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-2xl bg-[#FEF3C7] border-2 border-[#FCD34D] shadow-[0_3px_0_#F59E0B] shrink-0"
+          aria-label={`Stars earned: ${stars}`}
+          data-testid="star-count"
+        >
+          <StarIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+          <span className="font-display font-bold text-sm sm:text-lg text-[#92400E] tabular-nums leading-none">
+            {stars}
+          </span>
+        </div>
+      </header>
+    );
+  }
+
   return (
     <header className="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-2 flex items-center justify-between gap-2 sm:gap-3">
       {/* Left: Back or Brand */}

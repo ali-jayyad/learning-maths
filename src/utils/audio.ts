@@ -7,6 +7,7 @@ import type { ActivityId, AnimalId } from '../game/catalog';
 import type { FriendStory } from '../game/friendStories';
 import {
   ACTIVITY_VOICE_GUIDE_IDS,
+  BUNDLED_VOICE_IDS,
   FeedbackKind,
   findPresavedVoiceClip,
   getVoiceClipById,
@@ -16,8 +17,8 @@ import {
 
 export type VoiceStyle = 'sunny' | 'playful' | 'cozy';
 
-// All 43 voice clips are bundled in /public/audio/voices/ and preloaded into memory on startup.
-const savedVoiceIds = new Set<string>(VOICE_CLIPS.map((clip) => clip.id));
+// Initialize with bundled MP3 IDs; additional hosted recordings are merged dynamically via manifest.json.
+const savedVoiceIds = new Set<string>(BUNDLED_VOICE_IDS);
 let manifestLoaded = false;
 let manifestTotalCount = VOICE_CLIPS.length;
 let manifestRefreshTimer: number | null = null;
@@ -365,16 +366,17 @@ export function getPreloadedVoiceCount(): number {
   return preloadedStaticUrls.size;
 }
 
-/** Preload all bundled voice MP3 files into memory blob URLs so playback is instant with 0 network wait. */
+/** Preload all bundled & hosted voice MP3 files into memory blob URLs so playback is instant with 0 network wait. */
 export function preloadVoiceClips(): Promise<number> {
   if (typeof window === 'undefined') return Promise.resolve(0);
-  if (preloadedStaticUrls.size >= VOICE_CLIPS.length) {
+  const availableClips = VOICE_CLIPS.filter((clip) => savedVoiceIds.has(clip.id));
+  if (preloadedStaticUrls.size >= availableClips.length) {
     return Promise.resolve(preloadedStaticUrls.size);
   }
   if (preloadPromise) return preloadPromise;
 
   preloadPromise = (async () => {
-    const urlsToFetch = VOICE_CLIPS.filter((clip) => savedVoiceIds.has(clip.id))
+    const urlsToFetch = availableClips
       .map((clip) => resolveAppUrl(clip.file))
       .filter((url) => !preloadedStaticUrls.has(url));
 
@@ -569,6 +571,17 @@ export function stopSpeaking() {
     }
   }
   setMusicDucked(false);
+}
+
+export function isVoiceCurrentlyPlaying(): boolean {
+  if (typeof window === 'undefined') return false;
+  if (activeAudioEl && !activeAudioEl.paused && !activeAudioEl.ended) {
+    return true;
+  }
+  if ('speechSynthesis' in window && window.speechSynthesis.speaking) {
+    return true;
+  }
+  return false;
 }
 
 async function fetchTtsAudioUrl(
@@ -852,7 +865,7 @@ async function resolveRecordedStoryAudioUrl(file: string): Promise<string | null
   if (cached) return cached;
 
   try {
-    const res = await fetch(url, { cache: 'no-cache' });
+    const res = await fetch(url, { cache: 'default' });
     const ct = (res.headers.get('content-type') || '').toLowerCase();
     // Ignore Vite SPA HTML fallback when custom recording has not been placed yet
     if (!res.ok || (!ct.includes('audio') && !ct.includes('octet-stream'))) {

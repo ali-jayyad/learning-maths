@@ -11,7 +11,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { formatNextCheckLabel } from '../game/voiceSyncLogic';
-import { VOICE_CLIPS } from '../game/voiceClips';
+import { BUNDLED_VOICE_IDS, VOICE_CLIPS } from '../game/voiceClips';
 import { useOfflineDownloads } from '../hooks/useOfflineDownloads';
 import {
   formatBytes,
@@ -45,7 +45,7 @@ export function OfflineSettingsPanel({ offline }: OfflineSettingsPanelProps) {
     ? Math.min(100, Math.round((snapshot.totalCachedFiles / Math.max(1, snapshot.totalFiles)) * 100))
     : 0;
 
-  const voicesHostedCount = snapshot?.hostedVoiceIds.length ?? voiceSync?.savedCount ?? VOICE_CLIPS.length;
+  const voicesHostedCount = snapshot?.hostedVoiceIds.length ?? voiceSync?.savedCount ?? BUNDLED_VOICE_IDS.length;
   const voicesTotalCount = snapshot?.totalCatalogVoices ?? voiceSync?.totalCount ?? VOICE_CLIPS.length;
 
   return (
@@ -117,12 +117,20 @@ export function OfflineSettingsPanel({ offline }: OfflineSettingsPanelProps) {
             </div>
             <div className="rounded-2xl bg-white border border-[#E9DFC9] p-2.5">
               <div className="text-[11px] font-bold text-[#785A3A]">App Shell (PWA)</div>
-              <div className="font-display font-bold text-base text-[#15803D]">
-                {snapshot.swState === 'active'
+              <div
+                className={`font-display font-bold text-base ${
+                  snapshot.swState === 'active' && snapshot.shellReady
+                    ? 'text-[#15803D]'
+                    : 'text-[#D97706]'
+                }`}
+              >
+                {snapshot.swState === 'active' && snapshot.shellReady
                   ? 'Ready'
-                  : snapshot.swState === 'installing'
-                    ? 'Preparing'
-                    : 'Basic'}
+                  : snapshot.swState === 'active'
+                    ? 'Tap Download'
+                    : snapshot.swState === 'installing'
+                      ? 'Preparing'
+                      : 'Basic'}
               </div>
             </div>
           </div>

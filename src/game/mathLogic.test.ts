@@ -24,12 +24,20 @@ import {
 } from './mathLogic';
 import {
   ACTIVITY_VOICE_GUIDE_IDS,
+  buildMissingVoicesMarkdown,
+  BUNDLED_VOICE_IDS,
   FEEDBACK_CLIP_POOLS,
   findPresavedVoiceClip,
+  getMissingVoiceSpecs,
   getVoiceClipById,
+  normalizeVoiceLookupKey,
   pickFeedbackClip,
   VOICE_CLIPS,
 } from './voiceClips';
+import {
+  NEXT_REMINDER_INTERVAL_MS,
+  shouldScheduleNextReminder,
+} from '../hooks/useNextPromptReminder';
 
 function seededRng(seed: number): () => number {
   let state = seed >>> 0;
@@ -449,9 +457,9 @@ test('voiceSyncLogic prioritizes core feedback/guides, computes quota reset wait
 import { resolveAppUrl } from '../utils/assetUrl';
 import { buildOfflineFileList, formatBytes } from '../utils/offlineManager';
 
-test('offlineManager builds complete artwork, icon, and hosted voice file list and formats bytes', () => {
+test('offlineManager builds complete artwork (including story art), icon, and hosted voice file list and formats bytes', () => {
   const list = buildOfflineFileList(['num_0', 'num_1', 'unknown_fake_id']);
-  assert.equal(list.filter((e) => e.category === 'artwork').length, 6);
+  assert.equal(list.filter((e) => e.category === 'artwork').length, 38);
   assert.equal(list.filter((e) => e.category === 'icon').length, 5);
   assert.equal(list.filter((e) => e.category === 'voice').length, 2);
   assert.ok(list.every((e) => e.url.length > 0));
@@ -653,7 +661,7 @@ test('tracingPaths rejects incomplete strokes, verifies all strokes/endpoints, a
 import fs from 'node:fs';
 import path from 'node:path';
 
-test('all 51 pre-recorded voice MP3 files and manifest entries exist in public/audio/voices', () => {
+test('all 65 bundled voice MP3 files exist, full 346-clip catalog has unique keys, and missing voice specs report exact filenames', () => {
   const voicesDir = path.resolve(process.cwd(), 'public', 'audio', 'voices');
   const manifestPath = path.join(voicesDir, 'manifest.json');
   assert.ok(fs.existsSync(manifestPath), 'manifest.json missing');
@@ -661,15 +669,48 @@ test('all 51 pre-recorded voice MP3 files and manifest entries exist in public/a
     savedIds: string[];
     totalCount: number;
   };
+  assert.equal(VOICE_CLIPS.length, 346);
   assert.equal(manifest.totalCount, VOICE_CLIPS.length);
-  assert.equal(manifest.savedIds.length, VOICE_CLIPS.length);
+  assert.ok(manifest.savedIds.length >= BUNDLED_VOICE_IDS.length);
 
-  for (const clip of VOICE_CLIPS) {
-    const filePath = path.join(voicesDir, `${clip.id}.mp3`);
-    assert.ok(fs.existsSync(filePath), `missing MP3 file for ${clip.id}`);
-    assert.ok(fs.statSync(filePath).size > 1000, `empty MP3 file for ${clip.id}`);
-    assert.ok(manifest.savedIds.includes(clip.id), `manifest missing ${clip.id}`);
+  for (const id of BUNDLED_VOICE_IDS) {
+    const filePath = path.join(voicesDir, `${id}.mp3`);
+    assert.ok(fs.existsSync(filePath), `missing bundled MP3 file for ${id}`);
+    assert.ok(fs.statSync(filePath).size > 1000, `empty bundled MP3 file for ${id}`);
+    assert.ok(manifest.savedIds.includes(id), `manifest missing bundled clip ${id}`);
   }
+
+  const seenStylesAndTexts = new Set<string>();
+  for (const clip of VOICE_CLIPS) {
+    assert.equal(clip.file, `/audio/voices/${clip.id}.mp3`);
+    const key = `${clip.voiceStyle}::${normalizeVoiceLookupKey(clip.text)}`;
+    assert.ok(!seenStylesAndTexts.has(key), `duplicate lookup key for ${clip.id}: ${key}`);
+    seenStylesAndTexts.add(key);
+  }
+
+  const nextReminderClip = getVoiceClipById('ui_next_reminder');
+  assert.ok(nextReminderClip);
+  assert.equal(nextReminderClip.file, '/audio/voices/ui_next_reminder.mp3');
+
+  const missing = getMissingVoiceSpecs(new Set(BUNDLED_VOICE_IDS));
+  assert.equal(BUNDLED_VOICE_IDS.length + missing.length, VOICE_CLIPS.length);
+  assert.ok(missing.every((m) => m.filename === `${m.id}.mp3` && m.text.length > 0));
+  assert.ok(missing.some((m) => m.filename === 'ui_next_reminder.mp3'));
+
+  const markdownWithMissing = buildMissingVoicesMarkdown(new Set(BUNDLED_VOICE_IDS));
+  assert.ok(markdownWithMissing.includes('`ui_next_reminder.mp3`'));
+  assert.ok(markdownWithMissing.includes('Remaining Missing Clips**: 281'));
+
+  const markdownWithoutNext = buildMissingVoicesMarkdown(new Set([...BUNDLED_VOICE_IDS, 'ui_next_reminder']));
+  assert.ok(!markdownWithoutNext.includes('`ui_next_reminder.mp3`'));
+
+  assert.equal(NEXT_REMINDER_INTERVAL_MS, 7000);
+  assert.equal(shouldScheduleNextReminder({ active: true, voiceEnabled: true }), true);
+  assert.equal(shouldScheduleNextReminder({ active: true, voiceEnabled: false }), false);
+  assert.equal(shouldScheduleNextReminder({ active: false, voiceEnabled: true }), false);
+
+  assert.ok(findPresavedVoiceClip('It is quarter past 3!', 'sunny', true)?.id === 'clock_time_3_15');
+  assert.ok(findPresavedVoiceClip('Put 4 berries in the basket!', 'sunny', true)?.id === 'count_4_berry');
 });
 
 import { playAnimalBouncySfx } from '../utils/audio';
@@ -716,16 +757,20 @@ test('each home-screen animal friend has 2 unique kindness stories with exact fi
   assert.equal(new Set(all.map((s) => s.file)).size, 8);
 
   const allFrameIds = new Set<string>();
+  const allFrameImages = new Set<string>();
   for (const story of all) {
-    assert.ok(story.frames.length >= 3 && story.frames.length <= 4, `expected 3-4 frames for ${story.id}`);
+    assert.equal(story.frames.length, 4, `expected 4 unique frames for ${story.id}`);
     for (const frame of story.frames) {
       assert.ok(frame.image.endsWith('.jpg'), `expected watercolor jpg for ${frame.id}`);
       assert.ok(frame.alt.length > 10, `expected descriptive alt for ${frame.id}`);
       assert.ok(frame.caption.length > 10, `expected caption for ${frame.id}`);
       assert.ok(!allFrameIds.has(frame.id), `duplicate frame id ${frame.id}`);
+      assert.ok(!allFrameImages.has(frame.image), `duplicate frame image ${frame.image}`);
       allFrameIds.add(frame.id);
+      allFrameImages.add(frame.image);
     }
   }
+  assert.equal(allFrameImages.size, 32);
 
   for (const assetUrl of Object.values(STORY_ART)) {
     const relPath = assetUrl.replace(/^\.?\//, '');

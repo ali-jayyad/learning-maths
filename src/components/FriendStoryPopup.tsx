@@ -87,9 +87,9 @@ export function FriendStoryPopup({
       <div
         onClick={onClose}
         aria-hidden="true"
-        className="fixed inset-0 z-25 bg-[#16324f]/32 backdrop-blur-[2px]"
+        className="fixed inset-0 z-25 bg-[#16324f]/36"
       />
-      <div className="fixed inset-x-0 top-12 bottom-34 sm:top-12 sm:bottom-48 z-30 flex items-center justify-center px-3 sm:px-4 pointer-events-none">
+      <div className="fixed inset-x-0 top-2.5 bottom-32 sm:top-4 sm:bottom-44 z-50 flex items-center justify-center px-2.5 sm:px-4 pointer-events-none">
         <section
           role="dialog"
           aria-modal="false"
@@ -102,7 +102,7 @@ export function FriendStoryPopup({
             borderColor: animal.accentHex,
             boxShadow: `0 10px 0 ${animal.accentHex}33, 0 22px 42px rgba(22,50,79,0.24)`,
           }}
-          className="pointer-events-auto relative w-full max-w-2xl max-h-full overflow-y-auto rounded-[28px] bg-[#FFFDF8] border-4 p-3.5 sm:p-5 anim-pop-in"
+          className="pointer-events-auto relative w-full max-w-3xl h-auto sm:h-full max-h-full sm:max-h-[700px] flex flex-col rounded-[28px] bg-[#FFFDF8] border-4 p-3 sm:p-4 anim-pop-in overflow-hidden"
         >
           <button
             type="button"
@@ -114,15 +114,15 @@ export function FriendStoryPopup({
             <X className="w-5 h-5" strokeWidth={2.8} />
           </button>
 
-          {/* Storybook Header */}
-          <div className="flex items-center gap-3 pr-10 mb-2.5">
+          {/* Compact Storybook Title Header (No Paragraph / Caption Clutter) */}
+          <div className="flex items-center gap-2.5 pr-11 mb-2 shrink-0">
             <div
               key={bounceSeq}
               style={{
                 backgroundColor: animal.softBg,
                 borderColor: animal.accentHex,
               }}
-              className="w-12 h-12 sm:w-14 sm:h-14 rounded-full border-3 flex items-center justify-center shrink-0 anim-bounce-once"
+              className="w-11 h-11 sm:w-12 sm:h-12 rounded-full border-3 flex items-center justify-center shrink-0 anim-bounce-once"
             >
               <img
                 src={animal.image}
@@ -132,23 +132,23 @@ export function FriendStoryPopup({
               />
             </div>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wide">
-                <span
-                  className="flex items-center gap-1"
+              <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wide whitespace-nowrap">
+                <BookOpen
+                  className="w-3.5 h-3.5 shrink-0"
+                  strokeWidth={2.6}
                   style={{ color: animal.accentHex }}
-                >
-                  <BookOpen className="w-3.5 h-3.5" strokeWidth={2.6} />
-                  {animal.name} • Story {story.slot} of 2
+                />
+                <span style={{ color: animal.accentHex }}>
+                  {animal.name} · Story {story.slot} of 2
                 </span>
-                <span className="text-[#7A5B3E]">{story.themeLabel}</span>
               </div>
-              <h2 className="font-display font-bold text-lg sm:text-2xl text-[#3A2514] leading-tight">
+              <h2 className="font-display font-bold text-lg sm:text-2xl text-[#3A2514] leading-tight line-clamp-2">
                 {story.title}
               </h2>
             </div>
           </div>
 
-          {/* Swipeable Soft Watercolor Storybook Illustration Stage */}
+          {/* Large Illustration-First Watercolor Stage */}
           <div
             data-testid="story-illustration-stage"
             onPointerDown={handlePointerDown}
@@ -157,7 +157,7 @@ export function FriendStoryPopup({
               swipeStartX.current = null;
             }}
             style={{ borderColor: `${animal.accentHex}55` }}
-            className="relative w-full h-48 sm:h-64 rounded-[22px] overflow-hidden border-3 bg-[#FAF4E4] shadow-[inset_0_0_24px_rgba(250,244,228,0.65)] touch-pan-y select-none cursor-grab active:cursor-grabbing"
+            className="relative aspect-[5/4] sm:aspect-auto sm:flex-1 sm:min-h-0 w-full rounded-[22px] overflow-hidden border-3 bg-[#FAF4E4] shadow-[inset_0_0_24px_rgba(250,244,228,0.65)] flex items-center justify-center touch-pan-y select-none cursor-grab active:cursor-grabbing"
           >
             <img
               key={activeFrame.id}
@@ -165,18 +165,13 @@ export function FriendStoryPopup({
               alt={activeFrame.alt}
               referrerPolicy="no-referrer"
               draggable={false}
-              style={{
-                objectPosition: activeFrame.focalPosition ?? '50% 50%',
-                transformOrigin: activeFrame.focalPosition ?? '50% 50%',
-                transform: `scale(${activeFrame.zoomScale ?? 1})`,
-              }}
-              className="w-full h-full object-cover transition-transform duration-500 ease-out"
+              className="w-full h-full object-cover transition-opacity duration-300 ease-out"
             />
             {/* Soft watercolor warm paper vignette */}
             <div
               className="pointer-events-none absolute inset-0"
               style={{
-                boxShadow: 'inset 0 0 28px rgba(250, 244, 228, 0.65)',
+                boxShadow: 'inset 0 0 28px rgba(250, 244, 228, 0.55)',
               }}
               aria-hidden="true"
             />
@@ -191,7 +186,7 @@ export function FriendStoryPopup({
               }}
               disabled={frameIndex === 0}
               aria-label="Previous picture"
-              className="toy-btn absolute left-2 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-[#FFFDF8]/92 text-[#3A2514] border-2 border-[#E7D8C3] shadow-md flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+              className="toy-btn absolute left-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-[#FFFDF8]/92 text-[#3A2514] border-2 border-[#E7D8C3] shadow-md flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
             >
               <ChevronLeft className="w-5 h-5" strokeWidth={2.8} />
             </button>
@@ -204,22 +199,39 @@ export function FriendStoryPopup({
               }}
               disabled={frameIndex === frames.length - 1}
               aria-label="Next picture"
-              className="toy-btn absolute right-2 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-[#FFFDF8]/92 text-[#3A2514] border-2 border-[#E7D8C3] shadow-md flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+              className="toy-btn absolute right-2 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-[#FFFDF8]/92 text-[#3A2514] border-2 border-[#E7D8C3] shadow-md flex items-center justify-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
             >
               <ChevronRight className="w-5 h-5" strokeWidth={2.8} />
             </button>
 
-            <span className="pointer-events-none absolute top-2 left-2.5 px-2.5 py-0.5 rounded-full bg-[#FFFDF8]/90 border border-[#E7D8C3] font-display font-bold text-[11px] text-[#5C4128] tabular-nums">
-              Scene {frameIndex + 1} / {frames.length}
+            <span className="pointer-events-none absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-[#FFFDF8]/92 border border-[#E7D8C3] font-display font-bold text-xs text-[#5C4128] tabular-nums">
+              {frameIndex + 1} / {frames.length}
             </span>
           </div>
 
-          {/* Caption & Swipe Dots */}
-          <div className="mt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 px-1">
-            <p className="text-xs sm:text-sm font-extrabold text-[#6B5038] leading-snug">
-              {activeFrame.caption}
-            </p>
-            <div className="flex items-center gap-1.5 shrink-0 self-center sm:self-auto">
+          {/* Bottom Scene Dots + Story Actions */}
+          <div className="mt-2.5 shrink-0 flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              data-testid="replay-friend-story"
+              onClick={() => {
+                setFrameIndex(0);
+                setAutoFollow(true);
+                onReplayAudio();
+              }}
+              style={{
+                backgroundColor: animal.softBg,
+                color: animal.accentHex,
+                borderColor: animal.accentHex,
+                boxShadow: `0 4px 0 ${animal.accentHex}33`,
+              }}
+              className="toy-btn flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-2xl border-2 font-display font-bold text-xs sm:text-sm whitespace-nowrap cursor-pointer"
+            >
+              <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.7} />
+              <span>Listen Again</span>
+            </button>
+
+            <div className="flex items-center gap-1.5">
               {frames.map((frame, i) => (
                 <button
                   key={frame.id}
@@ -237,34 +249,6 @@ export function FriendStoryPopup({
                 />
               ))}
             </div>
-          </div>
-
-          {/* Story Narration Read-Along Box */}
-          <p className="mt-2 font-body font-bold text-xs sm:text-sm text-[#4A3018] leading-relaxed bg-[#FFF9EC] rounded-2xl border-2 border-[#FDE68A]/70 p-2.5 sm:p-3 max-h-24 sm:max-h-28 overflow-y-auto">
-            {story.text}
-          </p>
-
-          {/* Actions */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <button
-              type="button"
-              data-testid="replay-friend-story"
-              onClick={() => {
-                setFrameIndex(0);
-                setAutoFollow(true);
-                onReplayAudio();
-              }}
-              style={{
-                backgroundColor: animal.softBg,
-                color: animal.accentHex,
-                borderColor: animal.accentHex,
-                boxShadow: `0 4px 0 ${animal.accentHex}33`,
-              }}
-              className="toy-btn flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-2xl border-2 font-display font-bold text-xs sm:text-sm cursor-pointer"
-            >
-              <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.7} />
-              <span>Listen Again</span>
-            </button>
 
             <button
               type="button"
@@ -274,7 +258,7 @@ export function FriendStoryPopup({
                 backgroundColor: animal.accentHex,
                 boxShadow: `0 4px 0 rgba(58,37,20,0.28)`,
               }}
-              className="toy-btn flex items-center gap-2 px-3.5 sm:px-4 py-2 rounded-2xl text-white font-display font-bold text-xs sm:text-sm cursor-pointer"
+              className="toy-btn flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-2xl text-white font-display font-bold text-xs sm:text-sm whitespace-nowrap cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" strokeWidth={2.7} />
               <span>Hear Story {story.slot === 1 ? 2 : 1}</span>

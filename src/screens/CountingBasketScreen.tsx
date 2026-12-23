@@ -19,6 +19,8 @@ import {
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
 import { RoundProgressBar } from '../components/RoundProgressBar';
 import { RoundCelebration } from '../components/RoundCelebration';
+import { GameAudioControls, GameLayoutShell } from '../components/GameLayoutShell';
+import { AnimatedNextButton } from '../components/AnimatedNextButton';
 import {
   playBasketDropSfx,
   playGentleRetrySfx,
@@ -33,6 +35,7 @@ interface CountingBasketScreenProps {
   initialDifficulty: ActivityDifficulty;
   voiceEnabled: boolean;
   soundEnabled: boolean;
+  audioControls?: GameAudioControls;
   onChangeDifficulty: (diff: ActivityDifficulty) => void;
   onRoundComplete: (stars: number) => {
     newStickerIds: string[];
@@ -52,6 +55,7 @@ export function CountingBasketScreen({
   initialDifficulty,
   voiceEnabled,
   soundEnabled,
+  audioControls,
   onChangeDifficulty,
   onRoundComplete,
   onGoHub,
@@ -309,221 +313,220 @@ export function CountingBasketScreen({
   const animal = ANIMALS.pip;
   const itemLabel = pluralizeItem(round.item, round.target);
 
-  return (
-    <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 pb-10 pt-2">
-      {/* Top round progress, level toggle, Hint & Hear Prompt */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <RoundProgressBar
-            currentStep={step}
-            totalSteps={ROUND_LENGTH}
-            completedCount={completed}
-          />
-          <div className="flex items-center gap-1.5 bg-[#FFF4E6] p-1.5 rounded-2xl border-2 border-[#FED7AA]">
-            <button
-              type="button"
-              onClick={() => startFreshSeries('easy')}
-              className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-sm cursor-pointer transition-colors ${
-                difficulty === 'easy'
-                  ? 'bg-[#F97316] text-white shadow-sm'
-                  : 'text-[#9A3412] hover:bg-[#FFEDD5]'
-              }`}
-            >
-              1–6
-            </button>
-            <button
-              type="button"
-              onClick={() => startFreshSeries('medium')}
-              className={`px-3.5 py-1.5 rounded-xl font-display font-bold text-sm cursor-pointer transition-colors ${
-                difficulty === 'medium'
-                  ? 'bg-[#F97316] text-white shadow-sm'
-                  : 'text-[#9A3412] hover:bg-[#FFEDD5]'
-              }`}
-            >
-              1–10
-            </button>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleHint}
-            className="toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-sm sm:text-base border-2 border-[#FBBF24] shadow-[0_4px_0_#D97706] cursor-pointer"
-          >
-            <Lightbulb className="w-5 h-5" />
-            <span>Hint</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => speakText(round.prompt, true)}
-            className="toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-sm sm:text-base border-2 border-[#7DD3FC] shadow-[0_4px_0_#38BDF8] cursor-pointer"
-          >
-            <Volume2 className="w-5 h-5" strokeWidth={2.8} />
-            <span>Hear Prompt</span>
-          </button>
-        </div>
+  const bottomControls = (
+    <>
+      <div className="flex items-center gap-1 bg-[#FFF4E6] p-1 rounded-xl border border-[#FED7AA]">
+        <button
+          type="button"
+          onClick={() => startFreshSeries('easy')}
+          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
+            difficulty === 'easy'
+              ? 'bg-[#F97316] text-white shadow-sm'
+              : 'text-[#9A3412] hover:bg-[#FFEDD5]'
+          }`}
+        >
+          1–6
+        </button>
+        <button
+          type="button"
+          onClick={() => startFreshSeries('medium')}
+          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
+            difficulty === 'medium'
+              ? 'bg-[#F97316] text-white shadow-sm'
+              : 'text-[#9A3412] hover:bg-[#FFEDD5]'
+          }`}
+        >
+          1–10
+        </button>
       </div>
 
-      {/* Main Play Stage */}
-      <section className="rounded-[32px] bg-[#FFFDF8] border-3 border-[#FDBA74] shadow-[0_10px_0_#EA580C22,0_16px_30px_rgba(74,48,24,0.08)] p-5 sm:p-7">
-        <div className="flex flex-col sm:flex-row items-center gap-4 mb-6">
-          <AnimalCompanion
-            animal={animal}
-            mood={mood}
-            bgColor="#FFF4E6"
-            borderColor="#FDBA74"
-          />
+      <button
+        type="button"
+        onClick={handleHint}
+        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
+      >
+        <Lightbulb className="w-4 h-4" />
+        <span>Hint</span>
+      </button>
 
-          <div className="flex-1 text-center sm:text-left">
-            <h1 className="font-display font-bold text-3xl sm:text-4xl text-[#3A2514] leading-tight">
-              Put{' '}
-              <span
-                className="inline-block px-3 py-0.5 rounded-2xl bg-[#FEF3C7] text-[#C2410C] border-2 border-[#FCD34D] tabular-nums"
-                data-testid="counting-target"
-              >
-                {round.target}
-              </span>{' '}
-              {itemLabel} in the basket!
-            </h1>
-            <p className="text-[#6B5038] font-bold text-base sm:text-lg mt-1.5">
-              Drag each {pluralizeItem(round.item, 1)} into the basket — or just tap it!
-            </p>
+      <button
+        type="button"
+        onClick={() => speakText(round.prompt, true)}
+        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
+      >
+        <Volume2 className="w-4 h-4" strokeWidth={2.8} />
+        <span>Listen</span>
+      </button>
+
+      {status !== 'success' && countInBasket > 0 && (
+        <button
+          type="button"
+          onClick={handleEmptyBasket}
+          className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FFFDF8] text-[#785A3A] font-display font-bold text-xs sm:text-sm border-2 border-[#E2D3BC] cursor-pointer whitespace-nowrap"
+        >
+          <RefreshCw className="w-3.5 h-3.5" strokeWidth={2.8} />
+          <span>Empty</span>
+        </button>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <GameLayoutShell bottomControls={bottomControls} audioControls={audioControls}>
+        <section className="rounded-[28px] bg-[#FFFDF8] border-3 border-[#FDBA74] shadow-[0_8px_0_#EA580C22,0_14px_24px_rgba(74,48,24,0.08)] p-3 sm:p-5 flex flex-col gap-2.5 sm:gap-4">
+          {/* Compact Top Play Header */}
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <AnimalCompanion
+                animal={animal}
+                mood={mood}
+                bgColor="#FFF4E6"
+                borderColor="#FDBA74"
+                size="sm"
+              />
+              <h1 className="font-display font-bold text-lg sm:text-3xl text-[#3A2514] leading-tight">
+                Put{' '}
+                <span
+                  className="inline-block px-2.5 py-0.5 rounded-xl bg-[#FEF3C7] text-[#C2410C] border-2 border-[#FCD34D] tabular-nums"
+                  data-testid="counting-target"
+                >
+                  {round.target}
+                </span>{' '}
+                {itemLabel} in the basket!
+              </h1>
+            </div>
+            <div className="self-end sm:self-auto shrink-0">
+              <RoundProgressBar
+                currentStep={step}
+                totalSteps={ROUND_LENGTH}
+                completedCount={completed}
+                compact
+              />
+            </div>
           </div>
-        </div>
 
-        {/* Outside items tray */}
-        <div className="rounded-3xl bg-[#FFF6E8] border-2 border-dashed border-[#FDBA74] p-4 sm:p-5 min-h-[120px] flex flex-wrap items-center justify-center gap-3 sm:gap-4 mb-6">
-          {outsideItems.length === 0 ? (
-            <p className="font-display font-semibold text-lg text-[#9A7B5C]">
-              All treats are in the basket!
-            </p>
-          ) : (
-            outsideItems.map((token) => (
-              <button
-                key={token.id}
-                type="button"
-                onPointerDown={(e) => handlePointerDownItem(e, token)}
-                aria-label={`Add ${pluralizeItem(round.item, 1)} ${token.id + 1} to basket`}
-                className={`toy-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-white border-2 border-[#FDE68A] shadow-[0_5px_0_#E5C69A] flex items-center justify-center cursor-grab active:cursor-grabbing touch-none ${
-                  dragging?.id === token.id ? 'opacity-35 scale-90' : ''
-                }`}
-              >
-                <CollectibleItemSvg
-                  kind={round.item}
-                  className="w-12 h-12 sm:w-14 sm:h-14 pointer-events-none"
-                />
-              </button>
-            ))
-          )}
-        </div>
-
-        {/* Basket Drop Zone */}
-        <div className="flex flex-col md:flex-row items-center justify-center gap-6 md:gap-10">
-          <div
-            ref={basketRef}
-            data-testid="basket-zone"
-            className={`relative rounded-[32px] p-4 transition-transform duration-200 flex flex-col items-center ${
-              isOverBasket
-                ? 'scale-105 bg-[#FEF3C7] ring-4 ring-[#F59E0B]'
-                : 'bg-[#FFF6E8]/70 border-2 border-[#FDE68A]/70'
-            } ${basketBounce > 0 ? 'anim-bounce-once' : ''}`}
-            key={`basket-${basketBounce}`}
-          >
-            <div className="relative z-10 min-h-[76px] w-[260px] sm:w-[320px] flex flex-wrap items-end justify-center gap-1.5 -mb-10 px-4">
-              {basketItems.map((token, idx) => (
+          {/* Outside items tray */}
+          <div className="rounded-2xl sm:rounded-3xl bg-[#FFF6E8] border-2 border-dashed border-[#FDBA74] p-2.5 sm:p-4 min-h-[76px] sm:min-h-[104px] flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+            {outsideItems.length === 0 ? (
+              <p className="font-display font-semibold text-sm sm:text-base text-[#9A7B5C]">
+                All treats are in the basket!
+              </p>
+            ) : (
+              outsideItems.map((token) => (
                 <button
                   key={token.id}
                   type="button"
                   onPointerDown={(e) => handlePointerDownItem(e, token)}
-                  aria-label={`Remove ${pluralizeItem(round.item, 1)} ${idx + 1} from basket`}
-                  className="relative w-12 h-12 sm:w-14 sm:h-14 hover:scale-110 transition-transform cursor-pointer touch-none anim-pop-in"
+                  aria-label={`Add ${pluralizeItem(round.item, 1)} ${token.id + 1} to basket`}
+                  className={`toy-btn w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-white border-2 border-[#FDE68A] shadow-[0_4px_0_#E5C69A] flex items-center justify-center cursor-grab active:cursor-grabbing touch-none ${
+                    dragging?.id === token.id ? 'opacity-35 scale-90' : ''
+                  }`}
                 >
                   <CollectibleItemSvg
                     kind={round.item}
-                    className="w-full h-full pointer-events-none"
+                    className="w-9 h-9 sm:w-12 sm:h-12 pointer-events-none"
                   />
-                  <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#FBBF24] border-2 border-white text-[#451A03] font-display font-bold text-xs flex items-center justify-center tabular-nums">
-                    {idx + 1}
-                  </span>
                 </button>
-              ))}
-            </div>
+              ))
+            )}
+          </div>
 
-            <WovenBasketSvg
-              highlight={isOverBasket || status === 'success'}
-              className="w-64 sm:w-80 h-44 sm:h-48"
-            />
-
+          {/* Basket Drop Zone + Action */}
+          <div className="flex flex-col md:flex-row items-center justify-center gap-3 sm:gap-8">
             <div
-              className="absolute bottom-7 px-5 py-1.5 rounded-2xl bg-[#FFFDF8] border-3 border-[#78350F] shadow-sm flex items-center gap-2"
-              data-testid="basket-count"
+              ref={basketRef}
+              data-testid="basket-zone"
+              className={`relative rounded-[28px] p-2.5 sm:p-3.5 transition-transform duration-200 flex flex-col items-center ${
+                isOverBasket
+                  ? 'scale-105 bg-[#FEF3C7] ring-4 ring-[#F59E0B]'
+                  : 'bg-[#FFF6E8]/70 border-2 border-[#FDE68A]/70'
+              } ${basketBounce > 0 ? 'anim-bounce-once' : ''}`}
+              key={`basket-${basketBounce}`}
             >
-              <span className="font-display font-bold text-3xl text-[#92400E] tabular-nums">
-                {countInBasket}
-              </span>
-              <span className="font-display font-semibold text-base text-[#78350F]">
-                / {round.target}
-              </span>
+              <div className="relative z-10 min-h-[54px] sm:min-h-[68px] w-[220px] sm:w-[290px] flex flex-wrap items-end justify-center gap-1 -mb-8 sm:-mb-9 px-3">
+                {basketItems.map((token, idx) => (
+                  <button
+                    key={token.id}
+                    type="button"
+                    onPointerDown={(e) => handlePointerDownItem(e, token)}
+                    aria-label={`Remove ${pluralizeItem(round.item, 1)} ${idx + 1} from basket`}
+                    className="relative w-10 h-10 sm:w-12 sm:h-12 hover:scale-110 transition-transform cursor-pointer touch-none anim-pop-in"
+                  >
+                    <CollectibleItemSvg
+                      kind={round.item}
+                      className="w-full h-full pointer-events-none"
+                    />
+                    <span className="absolute -top-1 -right-1 w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-[#FBBF24] border border-white text-[#451A03] font-display font-bold text-[10px] sm:text-xs flex items-center justify-center tabular-nums">
+                      {idx + 1}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              <WovenBasketSvg
+                highlight={isOverBasket || status === 'success'}
+                className="w-48 sm:w-68 h-32 sm:h-40"
+              />
+
+              <div
+                className="absolute bottom-4 sm:bottom-6 px-4 py-1 rounded-2xl bg-[#FFFDF8] border-3 border-[#78350F] shadow-sm flex items-center gap-1.5"
+                data-testid="basket-count"
+              >
+                <span className="font-display font-bold text-2xl sm:text-3xl text-[#92400E] tabular-nums">
+                  {countInBasket}
+                </span>
+                <span className="font-display font-semibold text-sm sm:text-base text-[#78350F]">
+                  / {round.target}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center gap-2.5 w-full max-w-[260px]">
+              {feedbackMsg && (
+                <div
+                  className={`w-full rounded-2xl px-3.5 py-2.5 text-center font-display font-bold text-sm sm:text-base border-2 anim-pop-in ${
+                    status === 'success'
+                      ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
+                      : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
+                  }`}
+                >
+                  {feedbackMsg}
+                  {rewardNote && (
+                    <div className="mt-0.5 flex items-center justify-center gap-1 text-xs sm:text-sm text-[#BE185D]">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{rewardNote}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {status === 'success' ? (
+                <AnimatedNextButton
+                  label={completed >= ROUND_LENGTH ? 'See Trophy!' : 'Next One!'}
+                  onClick={handleCheckBasket}
+                  voiceEnabled={voiceEnabled}
+                  variant={completed >= ROUND_LENGTH ? 'amber' : 'emerald'}
+                  className="w-full"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleCheckBasket}
+                  className={`toy-btn w-full flex items-center justify-center gap-2 px-5 py-3 sm:py-3.5 rounded-3xl font-display font-bold text-xl sm:text-2xl text-white border-4 border-white cursor-pointer ${
+                    countInBasket === round.target
+                      ? 'bg-[#22C55E] shadow-[0_6px_0_#15803D]'
+                      : 'bg-[#F97316] shadow-[0_6px_0_#C2410C]'
+                  }`}
+                >
+                  <Check className="w-6 h-6" strokeWidth={3.5} />
+                  <span>Check Basket</span>
+                </button>
+              )}
             </div>
           </div>
-
-          <div className="flex flex-col items-center sm:items-stretch gap-3.5 w-full max-w-[260px]">
-            {feedbackMsg && (
-              <div
-                className={`rounded-2xl p-4 text-center font-display font-bold text-base sm:text-lg border-2 anim-pop-in ${
-                  status === 'success'
-                    ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
-                    : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
-                }`}
-              >
-                {feedbackMsg}
-                {rewardNote && (
-                  <div className="mt-1 flex items-center justify-center gap-1.5 text-sm text-[#BE185D]">
-                    <Sparkles className="w-4 h-4" />
-                    <span>{rewardNote}</span>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <button
-              type="button"
-              onClick={handleCheckBasket}
-              className={`toy-btn w-full flex items-center justify-center gap-2 px-6 py-4 rounded-3xl font-display font-bold text-2xl text-white border-4 border-white cursor-pointer ${
-                status === 'success'
-                  ? 'bg-[#10B981] shadow-[0_7px_0_#047857]'
-                  : countInBasket === round.target
-                    ? 'bg-[#22C55E] shadow-[0_7px_0_#15803D]'
-                    : 'bg-[#F97316] shadow-[0_7px_0_#C2410C]'
-              }`}
-            >
-              {status === 'success' ? (
-                <>
-                  <StarIcon className="w-7 h-7" />
-                  <span>{completed >= ROUND_LENGTH ? 'See Trophy!' : 'Next One!'}</span>
-                </>
-              ) : (
-                <>
-                  <Check className="w-7 h-7" strokeWidth={3.5} />
-                  <span>Check Basket</span>
-                </>
-              )}
-            </button>
-
-            {status !== 'success' && countInBasket > 0 && (
-              <button
-                type="button"
-                onClick={handleEmptyBasket}
-                className="toy-btn w-full flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-[#FFFDF8] text-[#785A3A] font-display font-bold text-base border-2 border-[#E2D3BC] shadow-[0_4px_0_#CEBA9B] cursor-pointer"
-              >
-                <RefreshCw className="w-4 h-4" strokeWidth={2.8} />
-                <span>Start Empty</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
+        </section>
+      </GameLayoutShell>
 
       {dragging && (
         <div
@@ -545,6 +548,6 @@ export function CountingBasketScreen({
           onGoHub={onGoHub}
         />
       )}
-    </main>
+    </>
   );
 }

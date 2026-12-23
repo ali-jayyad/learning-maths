@@ -249,6 +249,23 @@
   animation: swayLeaf 3.5s ease-in-out infinite;
 }
 
+@keyframes nextButtonBounce {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-6px) scale(1.045);
+  }
+  65% {
+    transform: translateY(1px) scale(0.985);
+  }
+}
+
+.anim-next-bounce {
+  animation: nextButtonBounce 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
 .confetti-piece {
   animation: confettiFall var(--dur, 1.8s) cubic-bezier(0.22, 0.61, 0.36, 1)
     forwards;
@@ -265,6 +282,7 @@
   .anim-float-alt,
   .anim-sparkle,
   .anim-sway,
+  .anim-next-bounce,
   .confetti-piece {
     animation: none !important;
   }

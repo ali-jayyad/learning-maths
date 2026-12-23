@@ -14,6 +14,8 @@ import { StarIcon } from '../components/StorybookArt';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
 import { RoundProgressBar } from '../components/RoundProgressBar';
 import { RoundCelebration } from '../components/RoundCelebration';
+import { GameAudioControls, GameLayoutShell } from '../components/GameLayoutShell';
+import { AnimatedNextButton } from '../components/AnimatedNextButton';
 import {
   playFingerSfx,
   playGentleRetrySfx,
@@ -27,6 +29,7 @@ import {
 interface FingerCountingScreenProps {
   voiceEnabled: boolean;
   soundEnabled: boolean;
+  audioControls?: GameAudioControls;
   onRoundComplete: (stars: number) => {
     newStickerIds: string[];
     newBadgeIds: string[];
@@ -38,6 +41,7 @@ interface FingerCountingScreenProps {
 export function FingerCountingScreen({
   voiceEnabled,
   soundEnabled,
+  audioControls,
   onRoundComplete,
   onGentleRetry,
   onGoHub,
@@ -238,243 +242,243 @@ export function FingerCountingScreen({
     }
   };
 
-  return (
-    <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 pb-10 pt-2">
-      {/* Mode switch, Round bar, Hint & Listen */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5 bg-[#EBF8FF] p-1.5 rounded-2xl border-2 border-[#BAE6FD]">
-            <button
-              type="button"
-              onClick={() => {
-                stopAutoCount();
-                setMode('explore');
-                setMood('idle');
-              }}
-              className={`px-4 py-1.5 rounded-xl font-display font-bold text-sm sm:text-base cursor-pointer transition-colors ${
-                mode === 'explore'
-                  ? 'bg-[#0EA5E9] text-white shadow-sm'
-                  : 'text-[#0369A1] hover:bg-[#E0F2FE]'
-              }`}
-            >
-              Count Together
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                stopAutoCount();
-                setMode('quiz');
-                startFreshQuizSeries();
-              }}
-              className={`px-4 py-1.5 rounded-xl font-display font-bold text-sm sm:text-base cursor-pointer transition-colors ${
-                mode === 'quiz'
-                  ? 'bg-[#0EA5E9] text-white shadow-sm'
-                  : 'text-[#0369A1] hover:bg-[#E0F2FE]'
-              }`}
-            >
-              Finger Quiz
-            </button>
-          </div>
-          {mode === 'quiz' && (
-            <RoundProgressBar
-              currentStep={step}
-              totalSteps={ROUND_LENGTH}
-              completedCount={completed}
-            />
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {mode === 'quiz' && (
-            <button
-              type="button"
-              onClick={handleHint}
-              className="toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-sm sm:text-base border-2 border-[#FBBF24] shadow-[0_4px_0_#D97706] cursor-pointer"
-            >
-              <Lightbulb className="w-5 h-5" />
-              <span>Hint</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() =>
-              mode === 'explore'
-                ? speakText(`${numberWord(raisedCount)} fingers are up!`, true)
-                : speakText(quizRound.prompt, true)
-            }
-            className="toy-btn flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-sm sm:text-base border-2 border-[#7DD3FC] shadow-[0_4px_0_#38BDF8] cursor-pointer"
-          >
-            <Volume2 className="w-5 h-5" strokeWidth={2.8} />
-            <span>Listen</span>
-          </button>
-        </div>
+  const bottomControls = (
+    <>
+      <div className="flex items-center gap-1 bg-[#EBF8FF] p-1 rounded-xl border border-[#BAE6FD]">
+        <button
+          type="button"
+          onClick={() => {
+            stopAutoCount();
+            setMode('explore');
+            setMood('idle');
+          }}
+          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
+            mode === 'explore'
+              ? 'bg-[#0EA5E9] text-white shadow-sm'
+              : 'text-[#0369A1] hover:bg-[#E0F2FE]'
+          }`}
+        >
+          Count Together
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            stopAutoCount();
+            setMode('quiz');
+            startFreshQuizSeries();
+          }}
+          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
+            mode === 'quiz'
+              ? 'bg-[#0EA5E9] text-white shadow-sm'
+              : 'text-[#0369A1] hover:bg-[#E0F2FE]'
+          }`}
+        >
+          Finger Quiz
+        </button>
       </div>
 
-      {/* Main Finger Stage */}
-      <section className="rounded-[32px] bg-[#FFFDF8] border-3 border-[#7DD3FC] shadow-[0_10px_0_#0284C722,0_16px_30px_rgba(74,48,24,0.08)] p-5 sm:p-7">
-        <div className="flex flex-col sm:flex-row items-center gap-4 mb-5">
-          <AnimalCompanion
-            animal={ANIMALS.barnaby}
-            mood={mood}
-            bgColor="#EBF8FF"
-            borderColor="#7DD3FC"
-          />
+      {mode === 'quiz' && (
+        <button
+          type="button"
+          onClick={handleHint}
+          className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
+        >
+          <Lightbulb className="w-4 h-4" />
+          <span>Hint</span>
+        </button>
+      )}
 
-          <div className="flex-1 text-center sm:text-left">
-            {mode === 'explore' ? (
-              <>
-                <h1 className="font-display font-bold text-3xl sm:text-4xl text-[#3A2514]">
+      <button
+        type="button"
+        onClick={() =>
+          mode === 'explore'
+            ? speakText(
+                raisedCount === 1
+                  ? 'One finger is up!'
+                  : `${numberWord(raisedCount)} fingers are up!`,
+                true
+              )
+            : speakText(quizRound.prompt, true)
+        }
+        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
+      >
+        <Volume2 className="w-4 h-4" strokeWidth={2.8} />
+        <span>Listen</span>
+      </button>
+
+      {mode === 'explore' && (
+        <button
+          type="button"
+          onClick={() => setCountPreset(0)}
+          className="toy-btn flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FFFDF8] text-[#6B5038] font-display font-bold text-xs sm:text-sm border-2 border-[#E2D3BC] cursor-pointer whitespace-nowrap"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          <span>Put Down</span>
+        </button>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      <GameLayoutShell bottomControls={bottomControls} audioControls={audioControls}>
+        <section className="rounded-[28px] bg-[#FFFDF8] border-3 border-[#7DD3FC] shadow-[0_8px_0_#0284C722,0_14px_24px_rgba(74,48,24,0.08)] p-3 sm:p-5 flex flex-col gap-3">
+          {/* Compact Top Play Header */}
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <AnimalCompanion
+                animal={ANIMALS.barnaby}
+                mood={mood}
+                bgColor="#EBF8FF"
+                borderColor="#7DD3FC"
+                size="sm"
+              />
+              {mode === 'explore' ? (
+                <h1 className="font-display font-bold text-lg sm:text-3xl text-[#3A2514] leading-tight">
                   <span
-                    className="inline-block px-3.5 py-0.5 rounded-2xl bg-[#FEF3C7] text-[#0369A1] border-2 border-[#FCD34D] mr-2 tabular-nums"
+                    className="inline-block px-2.5 py-0.5 rounded-xl bg-[#FEF3C7] text-[#0369A1] border-2 border-[#FCD34D] mr-1.5 tabular-nums"
                     data-testid="finger-count-value"
                   >
                     {raisedCount}
                   </span>
                   {raisedCount === 1 ? 'Finger' : 'Fingers'} Up ({numberWord(raisedCount)})
                 </h1>
-                <p className="text-[#6B5038] font-bold text-base sm:text-lg mt-1">
-                  Tap each finger to lift it up or tuck it down!
-                </p>
-              </>
-            ) : (
-              <>
-                <h1 className="font-display font-bold text-3xl sm:text-4xl text-[#3A2514]">
+              ) : (
+                <h1 className="font-display font-bold text-lg sm:text-3xl text-[#3A2514] leading-tight">
                   How many fingers are up?
                 </h1>
-                <p className="text-[#6B5038] font-bold text-base sm:text-lg mt-1">
-                  Count along on Barnaby&apos;s hands and tap the matching number!
-                </p>
-              </>
-            )}
-          </div>
-        </div>
-
-        <div className="rounded-3xl bg-[#F0F9FF] border-2 border-[#BAE6FD] px-4 py-7 sm:py-9 mb-6">
-          <FingerHands
-            raisedCount={mode === 'explore' ? raisedCount : quizRound.target}
-            raisedMask={mode === 'explore' ? raisedMask : undefined}
-            interactive={mode === 'explore'}
-            onToggleFinger={handleToggleFinger}
-            showNumbers={
-              mode === 'explore' || quizStatus === 'success' || showNumbersHint
-            }
-          />
-        </div>
-
-        {mode === 'explore' ? (
-          <div className="flex flex-col items-center gap-5">
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
-                const active = raisedCount === num;
-                return (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() => setCountPreset(num)}
-                    aria-label={`Show ${num} fingers`}
-                    className={`toy-btn w-13 h-13 sm:w-14 sm:h-14 rounded-2xl font-display font-bold text-2xl tabular-nums border-2 cursor-pointer ${
-                      active
-                        ? 'bg-[#0EA5E9] text-white border-[#FFFFFF] shadow-[0_5px_0_#0369A1]'
-                        : 'bg-[#FFFDF8] text-[#0369A1] border-[#BAE6FD] shadow-[0_4px_0_#93C5FD]'
-                    }`}
-                  >
-                    {num}
-                  </button>
-                );
-              })}
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={handleWatchMeCount}
-                disabled={isAnimating}
-                className="toy-btn flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-[#10B981] text-white font-display font-bold text-lg border-3 border-white shadow-[0_5px_0_#047857] cursor-pointer disabled:opacity-60"
-              >
-                <Play className="w-5 h-5 fill-white" />
-                <span>{isAnimating ? 'Counting...' : 'Count Out Loud'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setCountPreset(0)}
-                className="toy-btn flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-[#FFFDF8] text-[#6B5038] font-display font-bold text-base border-2 border-[#E2D3BC] shadow-[0_4px_0_#CEBA9B] cursor-pointer"
-              >
-                <RotateCcw className="w-5 h-5" />
-                <span>Put Down</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  stopAutoCount();
-                  setMode('quiz');
-                  startFreshQuizSeries();
-                }}
-                className="toy-btn flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-[#F97316] text-white font-display font-bold text-lg border-3 border-white shadow-[0_5px_0_#C2410C] cursor-pointer"
-              >
-                <Hand className="w-5 h-5" />
-                <span>Try Finger Quiz!</span>
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col items-center gap-5">
-            <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
-              {quizRound.choices.map((choice) => {
-                const isWinner =
-                  quizStatus === 'success' && choice === quizRound.target;
-                const isWrong = wrongChoice === choice;
-                return (
-                  <button
-                    key={choice}
-                    type="button"
-                    onClick={() => handleAnswerQuiz(choice)}
-                    className={`toy-btn w-24 h-24 sm:w-28 sm:h-28 rounded-3xl font-display font-bold text-4xl sm:text-5xl tabular-nums border-4 cursor-pointer ${
-                      isWinner
-                        ? 'bg-[#22C55E] text-white border-white shadow-[0_7px_0_#15803D] scale-110'
-                        : isWrong
-                          ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_6px_0_#D97706] anim-wiggle'
-                          : 'bg-[#0EA5E9] text-white border-white shadow-[0_7px_0_#0369A1]'
-                    }`}
-                  >
-                    {choice}
-                  </button>
-                );
-              })}
-            </div>
-
-            {feedback && (
-              <div
-                className={`rounded-2xl px-6 py-3 font-display font-bold text-lg sm:text-xl border-2 anim-pop-in text-center ${
-                  quizStatus === 'success'
-                    ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
-                    : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
-                }`}
-              >
-                {feedback}
-                {rewardNote && (
-                  <div className="mt-1 flex items-center justify-center gap-1.5 text-sm text-[#BE185D]">
-                    <Sparkles className="w-4 h-4" />
-                    <span>{rewardNote}</span>
-                  </div>
-                )}
+            {mode === 'quiz' && (
+              <div className="self-end sm:self-auto shrink-0">
+                <RoundProgressBar
+                  currentStep={step}
+                  totalSteps={ROUND_LENGTH}
+                  completedCount={completed}
+                  compact
+                />
               </div>
             )}
-
-            {quizStatus === 'success' && completed < ROUND_LENGTH && (
-              <button
-                type="button"
-                onClick={startNextQuiz}
-                className="toy-btn flex items-center gap-2 px-8 py-4 rounded-3xl bg-[#10B981] text-white font-display font-bold text-2xl border-4 border-white shadow-[0_7px_0_#047857] cursor-pointer"
-              >
-                <StarIcon className="w-7 h-7" />
-                <span>Next Puzzle!</span>
-              </button>
-            )}
           </div>
-        )}
-      </section>
+
+          <div className="rounded-2xl sm:rounded-3xl bg-[#F0F9FF] border-2 border-[#BAE6FD] px-2.5 sm:px-4 py-3 sm:py-6">
+            <FingerHands
+              raisedCount={mode === 'explore' ? raisedCount : quizRound.target}
+              raisedMask={mode === 'explore' ? raisedMask : undefined}
+              interactive={mode === 'explore'}
+              onToggleFinger={handleToggleFinger}
+              size="md"
+              showNumbers={
+                mode === 'explore' || quizStatus === 'success' || showNumbersHint
+              }
+            />
+          </div>
+
+          {mode === 'explore' ? (
+            <div className="flex flex-col items-center gap-2.5 sm:gap-3.5">
+              <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
+                  const active = raisedCount === num;
+                  return (
+                    <button
+                      key={num}
+                      type="button"
+                      onClick={() => setCountPreset(num)}
+                      aria-label={`Show ${num} fingers`}
+                      className={`toy-btn w-11 h-11 sm:w-13 sm:h-13 rounded-2xl font-display font-bold text-lg sm:text-xl tabular-nums border-2 cursor-pointer ${
+                        active
+                          ? 'bg-[#0EA5E9] text-white border-[#FFFFFF] shadow-[0_4px_0_#0369A1]'
+                          : 'bg-[#FFFDF8] text-[#0369A1] border-[#BAE6FD] shadow-[0_3px_0_#93C5FD]'
+                      }`}
+                    >
+                      {num}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleWatchMeCount}
+                  disabled={isAnimating}
+                  className="toy-btn flex items-center gap-1.5 px-5 py-2.5 sm:py-3 rounded-2xl bg-[#10B981] text-white font-display font-bold text-base sm:text-lg border-3 border-white shadow-[0_4px_0_#047857] cursor-pointer disabled:opacity-60"
+                >
+                  <Play className="w-4 h-4 fill-white" />
+                  <span>{isAnimating ? 'Counting...' : 'Count Out Loud'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopAutoCount();
+                    setMode('quiz');
+                    startFreshQuizSeries();
+                  }}
+                  className="toy-btn flex items-center gap-1.5 px-5 py-2.5 sm:py-3 rounded-2xl bg-[#F97316] text-white font-display font-bold text-base sm:text-lg border-3 border-white shadow-[0_4px_0_#C2410C] cursor-pointer"
+                >
+                  <Hand className="w-4 h-4" />
+                  <span>Try Finger Quiz!</span>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-3">
+              <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
+                {quizRound.choices.map((choice) => {
+                  const isWinner =
+                    quizStatus === 'success' && choice === quizRound.target;
+                  const isWrong = wrongChoice === choice;
+                  return (
+                    <button
+                      key={choice}
+                      type="button"
+                      onClick={() => handleAnswerQuiz(choice)}
+                      className={`toy-btn w-20 h-20 sm:w-24 sm:h-24 rounded-3xl font-display font-bold text-3xl sm:text-4xl tabular-nums border-4 cursor-pointer ${
+                        isWinner
+                          ? 'bg-[#22C55E] text-white border-white shadow-[0_6px_0_#15803D] scale-105'
+                          : isWrong
+                            ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
+                            : 'bg-[#0EA5E9] text-white border-white shadow-[0_6px_0_#0369A1]'
+                      }`}
+                    >
+                      {choice}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {feedback && (
+                <div
+                  className={`rounded-2xl px-4 py-2 font-display font-bold text-sm sm:text-lg border-2 anim-pop-in text-center ${
+                    quizStatus === 'success'
+                      ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
+                      : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
+                  }`}
+                >
+                  {feedback}
+                  {rewardNote && (
+                    <div className="mt-0.5 flex items-center justify-center gap-1 text-xs sm:text-sm text-[#BE185D]">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{rewardNote}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {quizStatus === 'success' && completed < ROUND_LENGTH && (
+                <AnimatedNextButton
+                  label="Next Puzzle!"
+                  onClick={startNextQuiz}
+                  voiceEnabled={voiceEnabled}
+                  variant="emerald"
+                />
+              )}
+            </div>
+          )}
+        </section>
+      </GameLayoutShell>
 
       {showFinale && (
         <RoundCelebration
@@ -487,6 +491,6 @@ export function FingerCountingScreen({
           onGoHub={onGoHub}
         />
       )}
-    </main>
+    </>
   );
 }

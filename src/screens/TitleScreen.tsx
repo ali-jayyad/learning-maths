@@ -62,7 +62,7 @@ export function TitleScreen({
   const currentAnimal = activeStory ? ANIMALS[activeStory.animalId] : null;
 
   return (
-    <main className="relative min-h-screen w-full overflow-hidden flex flex-col items-center justify-between px-4 py-5 sm:py-7">
+    <main className="relative flex-1 w-full overflow-hidden flex flex-col items-center justify-between px-4 py-5 sm:py-7">
       {/* Full-bleed sunny storybook meadow backdrop */}
       <img
         src={ASSETS.meadowBg}
@@ -186,9 +186,9 @@ export function TitleScreen({
       )}
 
       {/* Cheerful animal crew resting on the meadow — tap any friend to hear their kindness stories */}
-      <div className="relative z-40 w-full max-w-5xl mt-8 sm:mt-6 flex flex-col items-center">
+      <div className="relative z-30 pointer-events-none w-full max-w-5xl mt-4 sm:mt-4 flex flex-col items-center">
         <p
-          className="mb-2.5 font-display font-bold text-sm sm:text-base text-center"
+          className="mb-2 font-display font-bold text-sm sm:text-base text-center"
           style={{
             color: 'var(--theme-ink)',
           }}
@@ -212,7 +212,7 @@ export function TitleScreen({
                 data-story-slot={slotShown ?? 0}
                 onClick={() => handleSelectFriendStory(char.id)}
                 aria-label={`Hear a story from ${char.name}`}
-                className="group flex flex-col items-center cursor-pointer transition-transform hover:scale-105"
+                className="pointer-events-auto group flex flex-col items-center cursor-pointer transition-transform hover:scale-105"
               >
                 <div
                   key={isActive ? activeStory?.bounceSeq : 0}
