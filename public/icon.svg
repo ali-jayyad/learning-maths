@@ -1,37 +1,30 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#A7F3D0"/>
-      <stop offset="100%" stop-color="#10B981"/>
-    </linearGradient>
-    <linearGradient id="wood" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#F6BA75"/>
-      <stop offset="100%" stop-color="#D98236"/>
+      <stop offset="0%" stop-color="#FFF7ED"/>
+      <stop offset="100%" stop-color="#FED7AA"/>
     </linearGradient>
   </defs>
-  <!-- Mint-aqua full-bleed backdrop -->
+  <!-- Soft warm cream-peach full-bleed backdrop -->
   <rect width="512" height="512" rx="108" fill="url(#bg)"/>
-  <!-- Wooden abacus frame (outer rounded frame with cutout) -->
-  <rect x="88" y="102" width="336" height="308" rx="52" fill="none" stroke="url(#wood)" stroke-width="34"/>
-  <!-- Three horizontal wooden rods -->
-  <rect x="116" y="176" width="280" height="14" rx="7" fill="#8B5A2B"/>
-  <rect x="116" y="249" width="280" height="14" rx="7" fill="#8B5A2B"/>
-  <rect x="116" y="322" width="280" height="14" rx="7" fill="#8B5A2B"/>
-  <!-- Top row: 5 glossy rainbow beads -->
-  <rect x="132" y="154" width="44" height="58" rx="22" fill="#FB6B5A"/>
-  <rect x="184" y="154" width="44" height="58" rx="22" fill="#FACC15"/>
-  <rect x="236" y="154" width="44" height="58" rx="22" fill="#60A5FA"/>
-  <rect x="288" y="154" width="44" height="58" rx="22" fill="#EC4899"/>
-  <rect x="340" y="154" width="44" height="58" rx="22" fill="#A855F7"/>
-  <!-- Middle row: 4 glossy rainbow beads shifted right -->
-  <rect x="184" y="227" width="44" height="58" rx="22" fill="#FACC15"/>
-  <rect x="236" y="227" width="44" height="58" rx="22" fill="#60A5FA"/>
-  <rect x="288" y="227" width="44" height="58" rx="22" fill="#EC4899"/>
-  <rect x="340" y="227" width="44" height="58" rx="22" fill="#A855F7"/>
-  <!-- Bottom row: 5 glossy rainbow beads -->
-  <rect x="132" y="300" width="44" height="58" rx="22" fill="#FB6B5A"/>
-  <rect x="184" y="300" width="44" height="58" rx="22" fill="#FACC15"/>
-  <rect x="236" y="300" width="44" height="58" rx="22" fill="#60A5FA"/>
-  <rect x="288" y="300" width="44" height="58" rx="22" fill="#EC4899"/>
-  <rect x="340" y="300" width="44" height="58" rx="22" fill="#A855F7"/>
+  <!-- Pastel rainbow arcs -->
+  <path d="M98 292 A158 158 0 0 1 414 292" fill="none" stroke="#F89A8A" stroke-width="34" stroke-linecap="round"/>
+  <path d="M132 292 A124 124 0 0 1 380 292" fill="none" stroke="#FDE28A" stroke-width="34" stroke-linecap="round"/>
+  <path d="M166 292 A90 90 0 0 1 346 292" fill="none" stroke="#99E2D0" stroke-width="34" stroke-linecap="round"/>
+  <path d="M200 292 A56 56 0 0 1 312 292" fill="none" stroke="#C4A8F0" stroke-width="34" stroke-linecap="round"/>
+  <!-- Soft fluffy clouds -->
+  <g fill="#FFFFFF" opacity="0.92">
+    <ellipse cx="102" cy="432" rx="34" ry="16"/>
+    <circle cx="96" cy="422" r="14"/>
+    <ellipse cx="408" cy="436" rx="30" ry="14"/>
+    <circle cx="404" cy="428" r="12"/>
+    <ellipse cx="272" cy="456" rx="22" ry="10"/>
+  </g>
+  <!-- Three rounded pastel 1 2 3 toy blocks -->
+  <rect x="64" y="266" width="126" height="128" rx="24" fill="#F6A294" stroke="#E88878" stroke-width="4"/>
+  <rect x="193" y="266" width="126" height="128" rx="24" fill="#9FD4F2" stroke="#82BFE3" stroke-width="4"/>
+  <rect x="322" y="266" width="126" height="128" rx="24" fill="#A3C29B" stroke="#88AA80" stroke-width="4"/>
+  <text x="127" y="356" font-family="Fredoka, Nunito, Arial Rounded MT Bold, sans-serif" font-size="84" font-weight="800" fill="#FFFFFF" text-anchor="middle">1</text>
+  <text x="256" y="356" font-family="Fredoka, Nunito, Arial Rounded MT Bold, sans-serif" font-size="84" font-weight="800" fill="#FFFFFF" text-anchor="middle">2</text>
+  <text x="385" y="356" font-family="Fredoka, Nunito, Arial Rounded MT Bold, sans-serif" font-size="84" font-weight="800" fill="#FFFFFF" text-anchor="middle">3</text>
 </svg>

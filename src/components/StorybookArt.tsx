@@ -603,12 +603,20 @@ export function BrandEmblemSvg({ className = 'w-11 h-11' }: IconProps) {
   return (
     <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
       <circle cx="24" cy="24" r="22" fill="#FBBF24" stroke="#FFFFFF" strokeWidth="3" />
-      <ellipse cx="24" cy="30" rx="10" ry="8" fill="#78350F" />
-      <circle cx="13" cy="21" r="4.5" fill="#78350F" />
-      <circle cx="20" cy="15" r="4.5" fill="#78350F" />
-      <circle cx="28" cy="15" r="4.5" fill="#78350F" />
-      <circle cx="35" cy="21" r="4.5" fill="#78350F" />
-      <circle cx="21" cy="28" r="2" fill="#D97706" opacity="0.6" />
+      {/* Gentle smiling sun face (no paw) */}
+      <circle cx="24" cy="24" r="16" fill="#FDE047" />
+      {/* Smiling eyes & rosy cheeks */}
+      <circle cx="19" cy="22" r="2.2" fill="#78350F" />
+      <circle cx="29" cy="22" r="2.2" fill="#78350F" />
+      <circle cx="16" cy="26" r="2.4" fill="#F97316" opacity="0.55" />
+      <circle cx="32" cy="26" r="2.4" fill="#F97316" opacity="0.55" />
+      <path
+        d="M21 26 Q24 29 27 26"
+        fill="none"
+        stroke="#78350F"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
