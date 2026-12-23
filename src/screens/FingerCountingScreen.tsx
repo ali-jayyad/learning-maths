@@ -322,9 +322,9 @@ export function FingerCountingScreen({
   return (
     <>
       <GameLayoutShell bottomControls={bottomControls} audioControls={audioControls}>
-        <section className="rounded-[28px] bg-[#FFFDF8] border-3 border-[#7DD3FC] shadow-[0_8px_0_#0284C722,0_14px_24px_rgba(74,48,24,0.08)] p-3 sm:p-5 flex flex-col gap-3">
+        <section className="rounded-[28px] bg-[#FFFDF8] border-3 border-[#7DD3FC] shadow-[0_8px_0_#0284C722,0_14px_24px_rgba(74,48,24,0.08)] p-2 sm:p-4 flex flex-col gap-2 sm:gap-3">
           {/* Compact Top Play Header */}
-          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3 px-1">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <AnimalCompanion
                 animal={ANIMALS.barnaby}
@@ -362,7 +362,7 @@ export function FingerCountingScreen({
             )}
           </div>
 
-          <div className="rounded-2xl sm:rounded-3xl bg-[#F0F9FF] border-2 border-[#BAE6FD] px-0.5 sm:px-4 pt-3 pb-2 sm:pt-4 sm:pb-3">
+          <div className="rounded-2xl sm:rounded-3xl bg-[#F0F9FF] border-2 border-[#BAE6FD] px-0 sm:px-3 pt-2.5 pb-1.5 sm:pt-3 sm:pb-2.5">
             <FingerHands
               raisedCount={mode === 'explore' ? raisedCount : quizRound.target}
               raisedMask={mode === 'explore' ? raisedMask : undefined}

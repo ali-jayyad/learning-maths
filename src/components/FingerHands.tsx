@@ -15,7 +15,7 @@ interface FingerHandsProps {
 interface FingerDef {
   index: number; // 0..9
   name: string;
-  /** Base center X in 220x240 viewBox (left hand coordinates) */
+  /** Base center X in 244x256 viewBox (left hand coordinates) */
   baseCx: number;
   /** Base Y where finger meets palm */
   baseY: number;
@@ -31,7 +31,7 @@ interface FingerDef {
   curlWidth: number;
   curlHeight: number;
   curlRotate: number;
-  /** Percentage-based non-overlapping HTML button hit zone over the 220x240 box */
+  /** Percentage-based non-overlapping HTML button hit zone over the 244x256 box */
   hitLeft: number;
   hitTop: number;
   hitWidth: number;
@@ -39,101 +39,102 @@ interface FingerDef {
   isThumb?: boolean;
 }
 
-const VIEW_W = 220;
-const VIEW_H = 240;
+const VIEW_W = 244;
+const VIEW_H = 256;
 
 // Left hand coordinates (index 0 = pinky -> index 4 = thumb).
-// Right hand mirrors cleanly around x = VIEW_W / 2 (110).
+// Fanned out generously so every finger has comfortable spacing to tap.
+// Right hand mirrors cleanly around x = VIEW_W / 2 (122).
 const LEFT_FINGERS_BASE: FingerDef[] = [
   {
     index: 0,
     name: 'pinky',
-    baseCx: 44,
-    baseY: 128,
-    width: 27,
+    baseCx: 48,
+    baseY: 144,
+    width: 28,
     lengthUp: 62,
-    rotateUp: -12,
-    curlCx: 44,
-    curlCy: 132,
-    curlWidth: 27,
-    curlHeight: 34,
-    curlRotate: -6,
-    hitLeft: 1,
-    hitTop: 12,
-    hitWidth: 21,
-    hitHeight: 62,
+    rotateUp: -16,
+    curlCx: 46,
+    curlCy: 146,
+    curlWidth: 28,
+    curlHeight: 35,
+    curlRotate: -7,
+    hitLeft: 0,
+    hitTop: 18,
+    hitWidth: 20,
+    hitHeight: 58,
   },
   {
     index: 1,
     name: 'ring finger',
-    baseCx: 74,
-    baseY: 120,
-    width: 29,
-    lengthUp: 80,
-    rotateUp: -5,
-    curlCx: 75,
-    curlCy: 128,
-    curlWidth: 29,
-    curlHeight: 38,
+    baseCx: 82,
+    baseY: 132,
+    width: 30,
+    lengthUp: 82,
+    rotateUp: -6,
+    curlCx: 81,
+    curlCy: 142,
+    curlWidth: 30,
+    curlHeight: 39,
     curlRotate: -2,
-    hitLeft: 22,
-    hitTop: 2,
-    hitWidth: 17,
-    hitHeight: 70,
+    hitLeft: 20,
+    hitTop: 5,
+    hitWidth: 19,
+    hitHeight: 68,
   },
   {
     index: 2,
     name: 'middle finger',
-    baseCx: 106,
-    baseY: 118,
-    width: 30,
+    baseCx: 117,
+    baseY: 130,
+    width: 31,
     lengthUp: 90,
-    rotateUp: 1,
-    curlCx: 106,
-    curlCy: 127,
-    curlWidth: 30,
-    curlHeight: 40,
+    rotateUp: 2,
+    curlCx: 116,
+    curlCy: 141,
+    curlWidth: 31,
+    curlHeight: 41,
     curlRotate: 1,
     hitLeft: 39,
-    hitTop: 0,
+    hitTop: 1,
     hitWidth: 18,
     hitHeight: 72,
   },
   {
     index: 3,
     name: 'index finger',
-    baseCx: 137,
-    baseY: 122,
-    width: 29,
-    lengthUp: 80,
-    rotateUp: 7,
-    curlCx: 136,
-    curlCy: 129,
-    curlWidth: 29,
-    curlHeight: 38,
-    curlRotate: 4,
+    baseCx: 151,
+    baseY: 134,
+    width: 30,
+    lengthUp: 82,
+    rotateUp: 11,
+    curlCx: 149,
+    curlCy: 144,
+    curlWidth: 30,
+    curlHeight: 39,
+    curlRotate: 5,
     hitLeft: 57,
-    hitTop: 4,
-    hitWidth: 18,
+    hitTop: 6,
+    hitWidth: 17,
     hitHeight: 68,
   },
   {
     index: 4,
     name: 'thumb',
-    baseCx: 150,
-    baseY: 158,
-    width: 31,
+    baseCx: 164,
+    baseY: 168,
+    width: 32,
     lengthUp: 62,
     rotateUp: 42,
-    curlCx: 152,
-    curlCy: 152,
+    curlCx: 168,
+    curlCy: 166,
     curlWidth: 36,
     curlHeight: 29,
     curlRotate: 18,
-    hitLeft: 75,
-    hitTop: 26,
-    hitWidth: 24,
-    hitHeight: 54,
+    hitLeft: 74,
+    hitTop: 28,
+    hitWidth: 26,
+    hitHeight: 52,
     isThumb: true,
   },
 ];
@@ -211,9 +212,9 @@ function HandSvg({
         {/* Wrist & cozy storybook sleeve */}
         <g>
           <rect
-            x={side === 'left' ? 50 : 62}
-            y="176"
-            width="108"
+            x={side === 'left' ? 54 : 74}
+            y="192"
+            width="116"
             height="54"
             rx="22"
             fill={sleeveFill}
@@ -221,9 +222,9 @@ function HandSvg({
             strokeWidth="4.5"
           />
           <rect
-            x={side === 'left' ? 56 : 68}
-            y="182"
-            width="96"
+            x={side === 'left' ? 60 : 80}
+            y="198"
+            width="104"
             height="16"
             rx="8"
             fill="#FFFDF8"
@@ -231,9 +232,9 @@ function HandSvg({
             strokeWidth="3"
           />
           <rect
-            x={side === 'left' ? 58 : 70}
-            y="214"
-            width="92"
+            x={side === 'left' ? 62 : 82}
+            y="230"
+            width="100"
             height="10"
             rx="5"
             fill={sleeveShade}
@@ -241,8 +242,8 @@ function HandSvg({
           />
           {/* Cute button on sleeve */}
           <circle
-            cx={side === 'left' ? 104 : 116}
-            cy="209"
+            cx={side === 'left' ? 112 : 132}
+            cy="225"
             r="6"
             fill="#FEF08A"
             stroke={outline}
@@ -250,12 +251,48 @@ function HandSvg({
           />
         </g>
 
-        {/* Layer 1: Raised ("UP") fingers attached behind the palm */}
+        {/* Layer 1: Raised ("UP") fingers OR dashed ghost trace of folded fingers */}
         {fingers.map((f) => {
           const isUp = mask[f.index];
-          if (!isUp) return null;
           const x = f.baseCx - f.width / 2;
           const y = f.baseY - f.lengthUp;
+
+          if (!isUp) {
+            if (!interactive) return null;
+            return (
+              <g
+                key={`ghost-${f.index}`}
+                transform={`rotate(${f.rotateUp} ${f.baseCx} ${f.baseY})`}
+              >
+                {/* Ghost open-finger silhouette with dashed outline inviting taps */}
+                <rect
+                  x={x}
+                  y={y}
+                  width={f.width}
+                  height={f.lengthUp + 10}
+                  rx={f.width / 2}
+                  fill="#E0F2FE"
+                  fillOpacity="0.42"
+                  stroke="#38BDF8"
+                  strokeWidth="3"
+                  strokeDasharray="6 5"
+                  strokeLinecap="round"
+                />
+                {/* Soft dashed nail hint at the ghost tip */}
+                <ellipse
+                  cx={f.baseCx}
+                  cy={y + 12}
+                  rx={f.width * 0.27}
+                  ry="6"
+                  fill="none"
+                  stroke="#7DD3FC"
+                  strokeWidth="1.8"
+                  strokeDasharray="3 3"
+                />
+              </g>
+            );
+          }
+
           return (
             <g
               key={`up-${f.index}`}
@@ -323,8 +360,8 @@ function HandSvg({
           <path
             d={
               side === 'left'
-                ? 'M30 144 C26 112 52 108 90 108 C128 108 156 112 158 144 C160 176 142 192 104 192 C60 192 34 176 30 144 Z'
-                : 'M62 144 C64 112 92 108 130 108 C168 108 194 112 190 144 C186 176 160 192 116 192 C78 192 60 176 62 144 Z'
+                ? 'M34 158 C30 124 58 120 100 120 C142 120 172 124 174 158 C176 192 156 208 114 208 C66 208 38 192 34 158 Z'
+                : 'M70 158 C72 124 102 120 144 120 C186 120 214 124 210 158 C206 192 178 208 130 208 C88 208 68 192 70 158 Z'
             }
             fill={`url(#palm-grad-${side})`}
             stroke={outline}
@@ -332,18 +369,18 @@ function HandSvg({
           />
           {/* Subtle rosy storybook cheeks on the palm */}
           <ellipse
-            cx={side === 'left' ? 68 : 102}
-            cy="166"
-            rx="9"
-            ry="5"
+            cx={side === 'left' ? 76 : 114}
+            cy="182"
+            rx="10"
+            ry="5.5"
             fill="#F9A8D4"
             opacity="0.45"
           />
           <ellipse
-            cx={side === 'left' ? 120 : 154}
-            cy="166"
-            rx="9"
-            ry="5"
+            cx={side === 'left' ? 132 : 170}
+            cy="182"
+            rx="10"
+            ry="5.5"
             fill="#F9A8D4"
             opacity="0.45"
           />
@@ -351,8 +388,8 @@ function HandSvg({
           <path
             d={
               side === 'left'
-                ? 'M82 167 Q94 175 106 167'
-                : 'M116 167 Q128 175 140 167'
+                ? 'M92 183 Q104 191 116 183'
+                : 'M129 183 Q141 191 153 183'
             }
             fill="none"
             stroke="#B97B50"
@@ -362,7 +399,7 @@ function HandSvg({
           />
         </g>
 
-        {/* Layer 3: Folded ("DOWN") fingers curled clearly IN FRONT of the palm so kids can see & tap them! */}
+        {/* Layer 3: Folded ("DOWN") fingers curled clearly IN FRONT of the palm (no + icon) */}
         {fingers.map((f) => {
           const isUp = mask[f.index];
           if (isUp) return null;
@@ -394,10 +431,20 @@ function HandSvg({
                 height={f.curlHeight}
                 rx={f.curlWidth / 2}
                 fill="#F0C59B"
-                stroke={interactive ? '#9A5B2E' : outline}
+                stroke={outline}
                 strokeWidth="3.8"
               />
-              {/* Little curled tip crease */}
+              {/* Soft top knuckle highlight */}
+              <rect
+                x={x + 6}
+                y={y + 5}
+                width={f.curlWidth - 12}
+                height="5"
+                rx="2.5"
+                fill="#FFF8F0"
+                opacity="0.45"
+              />
+              {/* Little curled tip nail crease */}
               <ellipse
                 cx={f.curlCx}
                 cy={y + f.curlHeight - 10}
@@ -406,20 +453,8 @@ function HandSvg({
                 fill="#FCE7D2"
                 stroke="#D49A6A"
                 strokeWidth="1.4"
-                opacity="0.85"
+                opacity="0.88"
               />
-              {/* Subtle inviting tap dot when interactive so kids know to tap to open! */}
-              {interactive && (
-                <g transform={`translate(${f.curlCx}, ${y + 12})`}>
-                  <circle r="7.5" fill="#FFFDF8" opacity="0.88" stroke="#9A5B2E" strokeWidth="1.8" />
-                  <path
-                    d="M 0 -3.4 L 0 3.4 M -3.4 0 L 3.4 0"
-                    stroke="#0284C7"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                  />
-                </g>
-              )}
             </g>
           );
         })}
@@ -454,7 +489,7 @@ function HandSvg({
           })}
       </svg>
 
-      {/* Real non-overlapping HTML <button> tap lanes over every finger for instant mobile response */}
+      {/* Real non-overlapping HTML <button> tap lanes spanning both the ghost/raised finger and curled pad */}
       {interactive &&
         fingers.map((f) => {
           const isUp = mask[f.index];
@@ -472,7 +507,7 @@ function HandSvg({
                 width: `${f.hitWidth}%`,
                 height: `${f.hitHeight}%`,
               }}
-              className="absolute z-10 rounded-full cursor-pointer touch-manipulation bg-transparent hover:bg-[#FDE047]/18 active:bg-[#FBBF24]/30 focus-visible:outline-3 focus-visible:outline-[#0284C7] focus-visible:outline-offset-[-2px] transition-colors"
+              className="absolute z-10 rounded-full cursor-pointer touch-manipulation bg-transparent hover:bg-[#38BDF8]/12 active:bg-[#FBBF24]/25 focus-visible:outline-3 focus-visible:outline-[#0284C7] focus-visible:outline-offset-[-2px] transition-colors"
             />
           );
         })}
@@ -495,11 +530,11 @@ export function FingerHands({
 
   return (
     <div
-      className={`flex items-end justify-center gap-0.5 sm:gap-10 mx-auto ${
-        size === 'md' ? 'max-w-[440px]' : 'max-w-[660px]'
+      className={`flex items-end justify-center gap-0 sm:gap-8 mx-auto w-full ${
+        size === 'md' ? 'max-w-[500px]' : 'max-w-[780px]'
       }`}
     >
-      <div className={size === 'md' ? 'w-1/2 max-w-[205px]' : 'w-1/2 max-w-[300px]'}>
+      <div className={size === 'md' ? 'w-1/2 max-w-[235px]' : 'w-1/2 max-w-[355px]'}>
         <HandSvg
           side="left"
           fingers={LEFT_FINGERS}
@@ -509,7 +544,7 @@ export function FingerHands({
           showNumbers={showNumbers}
         />
       </div>
-      <div className={size === 'md' ? 'w-1/2 max-w-[205px]' : 'w-1/2 max-w-[300px]'}>
+      <div className={size === 'md' ? 'w-1/2 max-w-[235px]' : 'w-1/2 max-w-[355px]'}>
         <HandSvg
           side="right"
           fingers={RIGHT_FINGERS}
