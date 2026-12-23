@@ -239,70 +239,37 @@ export function MathQuizScreen({
   };
 
   const bottomControls = (
-    <>
-      <div
-        className="flex items-center gap-1 p-1 rounded-xl border"
-        style={{ backgroundColor: theme.softBg, borderColor: theme.border }}
-      >
-        <button
-          type="button"
-          onClick={() => startFreshSeries('easy')}
-          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
-            difficulty === 'easy' ? 'text-white shadow-sm' : 'text-[#3A2514]'
-          }`}
-          style={{
-            backgroundColor:
-              difficulty === 'easy' ? theme.accent : 'transparent',
-          }}
-        >
-          Up to 6
-        </button>
-        <button
-          type="button"
-          onClick={() => startFreshSeries('medium')}
-          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
-            difficulty === 'medium' ? 'text-white shadow-sm' : 'text-[#3A2514]'
-          }`}
-          style={{
-            backgroundColor:
-              difficulty === 'medium' ? theme.accent : 'transparent',
-          }}
-        >
-          Up to 10
-        </button>
-      </div>
-
+    <div
+      className="flex items-center gap-1 p-1 rounded-xl border"
+      style={{ backgroundColor: theme.softBg, borderColor: theme.border }}
+    >
       <button
         type="button"
-        onClick={handleHint}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
-      >
-        <Lightbulb className="w-4 h-4" />
-        <span>Hint</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => setShowFingers((s) => !s)}
-        className={`toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl font-display font-bold text-xs sm:text-sm border-2 cursor-pointer whitespace-nowrap ${
-          showFingers
-            ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24]'
-            : 'bg-[#FFFDF8] text-[#4A321F] border-[#E2D3BC]'
+        onClick={() => startFreshSeries('easy')}
+        className={`px-3 py-1.5 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
+          difficulty === 'easy' ? 'text-white shadow-sm' : 'text-[#3A2514]'
         }`}
+        style={{
+          backgroundColor:
+            difficulty === 'easy' ? theme.accent : 'transparent',
+        }}
       >
-        <Hand className="w-4 h-4" />
-        <span>{showFingers ? 'Hide Fingers' : 'Finger Help'}</span>
+        Up to 6
       </button>
-
       <button
         type="button"
-        onClick={() => speakText(round.story, true)}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
+        onClick={() => startFreshSeries('medium')}
+        className={`px-3 py-1.5 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
+          difficulty === 'medium' ? 'text-white shadow-sm' : 'text-[#3A2514]'
+        }`}
+        style={{
+          backgroundColor:
+            difficulty === 'medium' ? theme.accent : 'transparent',
+        }}
       >
-        <Volume2 className="w-4 h-4" strokeWidth={2.8} />
-        <span>Hear Story</span>
+        Up to 10
       </button>
-    </>
+    </div>
   );
 
   return (
@@ -337,6 +304,38 @@ export function MathQuizScreen({
                 compact
               />
             </div>
+          </div>
+
+          {/* Visible Action Bar */}
+          <div className="flex flex-wrap items-center gap-2 -mt-1">
+            <button
+              type="button"
+              onClick={handleHint}
+              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer"
+            >
+              <Lightbulb className="w-4 h-4" />
+              <span>Hint</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowFingers((s) => !s)}
+              className={`toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display font-bold text-xs sm:text-sm border-2 cursor-pointer ${
+                showFingers
+                  ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24]'
+                  : 'bg-[#FFFDF8] text-[#4A321F] border-[#E2D3BC]'
+              }`}
+            >
+              <Hand className="w-4 h-4" />
+              <span>{showFingers ? 'Hide Fingers' : 'Finger Help'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => speakText(round.story, true)}
+              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer"
+            >
+              <Volume2 className="w-4 h-4" strokeWidth={2.8} />
+              <span>Hear Story</span>
+            </button>
           </div>
 
           {/* Visual Groups Stage */}

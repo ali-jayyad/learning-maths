@@ -13,7 +13,7 @@ export interface GameAudioControls {
 interface GameLayoutShellProps {
   /** Main playable puzzle card pinned cleanly at top/center */
   children: React.ReactNode;
-  /** Compact secondary game controls placed cleanly in the bottom dock (difficulty/mode, hint, listen, etc.) */
+  /** Compact secondary game controls placed cleanly in the bottom dock (difficulty/mode, etc.) */
   bottomControls: React.ReactNode;
   /** Optional quick audio state & toggles mounted compactly in the floating controls popup */
   audioControls?: GameAudioControls;
@@ -32,9 +32,9 @@ export function GameLayoutShell({
   const [showControls, setShowControls] = useState(false);
 
   return (
-    <main className="relative flex-1 min-h-0 w-full max-w-5xl mx-auto px-2.5 sm:px-6 pb-2 sm:pb-3 pt-0.5 flex flex-col justify-between gap-2 overflow-hidden">
-      {/* Upper Main Playable Stage */}
-      <div className="flex-1 min-h-0 flex flex-col justify-start overflow-y-auto sm:overflow-visible">
+    <main className="relative flex-1 min-h-0 w-full max-w-6xl mx-auto px-2 sm:px-6 pb-2 sm:pb-4 pt-1 flex flex-col justify-between gap-3 overflow-hidden">
+      {/* Upper Main Playable Stage (Full Screen Expanded) */}
+      <div className="flex-1 min-h-0 flex flex-col justify-center overflow-y-auto sm:overflow-visible">
         {children}
       </div>
 
@@ -46,7 +46,7 @@ export function GameLayoutShell({
           aria-label={showControls ? 'Hide game controls' : 'Show game controls'}
           title={showControls ? 'Hide Controls' : 'Show Controls'}
           data-testid="game-controls-toggle"
-          className="toy-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#F59E0B] text-white border-3 border-white shadow-[0_6px_0_#B45309] flex items-center justify-center cursor-pointer transition-transform hover:scale-110 active:scale-95"
+          className="toy-btn w-13 h-13 sm:w-15 sm:h-15 rounded-full bg-[#F59E0B] text-white border-3 border-white shadow-[0_6px_0_#B45309] flex items-center justify-center cursor-pointer transition-transform hover:scale-110 active:scale-95"
         >
           {showControls ? (
             <X className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2.8} />
@@ -56,7 +56,7 @@ export function GameLayoutShell({
         </button>
       </div>
 
-      {/* Floating Card Popup Overlay for Controls */}
+      {/* Floating Card Popup Overlay for Controls (Fixed right alignment, never overflows left) */}
       {showControls && (
         <>
           <div
@@ -66,11 +66,11 @@ export function GameLayoutShell({
           />
           <footer
             data-testid="game-bottom-bar"
-            className="fixed bottom-16 right-3 sm:bottom-20 sm:right-6 z-40 w-full max-w-xl rounded-[24px] bg-[#FFFDF8] border-3 border-[#D8BE99] shadow-[0_12px_32px_rgba(74,48,24,0.22)] p-3 sm:p-4 flex flex-col gap-2.5 anim-pop-in"
+            className="fixed bottom-16 right-3 sm:bottom-20 sm:right-6 z-40 w-[calc(100vw-24px)] max-w-md rounded-[24px] bg-[#FFFDF8] border-3 border-[#D8BE99] shadow-[0_12px_32px_rgba(74,48,24,0.22)] p-3 sm:p-4 flex flex-col gap-2.5 anim-pop-in"
           >
             <div className="flex items-center justify-between border-b border-[#F0E6D2] pb-1.5">
               <span className="font-display font-bold text-xs sm:text-sm text-[#785A3A] uppercase tracking-wider">
-                Game Controls
+                Game Settings
               </span>
               <button
                 type="button"

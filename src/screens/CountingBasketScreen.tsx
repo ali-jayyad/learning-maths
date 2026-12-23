@@ -314,61 +314,30 @@ export function CountingBasketScreen({
   const itemLabel = pluralizeItem(round.item, round.target);
 
   const bottomControls = (
-    <>
-      <div className="flex items-center gap-1 bg-[#FFF4E6] p-1 rounded-xl border border-[#FED7AA]">
-        <button
-          type="button"
-          onClick={() => startFreshSeries('easy')}
-          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
-            difficulty === 'easy'
-              ? 'bg-[#F97316] text-white shadow-sm'
-              : 'text-[#9A3412] hover:bg-[#FFEDD5]'
-          }`}
-        >
-          1–6
-        </button>
-        <button
-          type="button"
-          onClick={() => startFreshSeries('medium')}
-          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
-            difficulty === 'medium'
-              ? 'bg-[#F97316] text-white shadow-sm'
-              : 'text-[#9A3412] hover:bg-[#FFEDD5]'
-          }`}
-        >
-          1–10
-        </button>
-      </div>
-
+    <div className="flex items-center gap-1 bg-[#FFF4E6] p-1 rounded-xl border border-[#FED7AA]">
       <button
         type="button"
-        onClick={handleHint}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
+        onClick={() => startFreshSeries('easy')}
+        className={`px-3 py-1.5 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
+          difficulty === 'easy'
+            ? 'bg-[#F97316] text-white shadow-sm'
+            : 'text-[#9A3412] hover:bg-[#FFEDD5]'
+        }`}
       >
-        <Lightbulb className="w-4 h-4" />
-        <span>Hint</span>
+        1–6
       </button>
-
       <button
         type="button"
-        onClick={() => speakText(round.prompt, true)}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
+        onClick={() => startFreshSeries('medium')}
+        className={`px-3 py-1.5 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer transition-colors whitespace-nowrap ${
+          difficulty === 'medium'
+            ? 'bg-[#F97316] text-white shadow-sm'
+            : 'text-[#9A3412] hover:bg-[#FFEDD5]'
+        }`}
       >
-        <Volume2 className="w-4 h-4" strokeWidth={2.8} />
-        <span>Listen</span>
+        1–10
       </button>
-
-      {status !== 'success' && countInBasket > 0 && (
-        <button
-          type="button"
-          onClick={handleEmptyBasket}
-          className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FFFDF8] text-[#785A3A] font-display font-bold text-xs sm:text-sm border-2 border-[#E2D3BC] cursor-pointer whitespace-nowrap"
-        >
-          <RefreshCw className="w-3.5 h-3.5" strokeWidth={2.8} />
-          <span>Empty</span>
-        </button>
-      )}
-    </>
+    </div>
   );
 
   return (
@@ -404,6 +373,36 @@ export function CountingBasketScreen({
                 compact
               />
             </div>
+          </div>
+
+          {/* Visible Action Bar */}
+          <div className="flex flex-wrap items-center gap-2 -mt-1">
+            <button
+              type="button"
+              onClick={handleHint}
+              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer"
+            >
+              <Lightbulb className="w-4 h-4" />
+              <span>Hint</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => speakText(round.prompt, true)}
+              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer"
+            >
+              <Volume2 className="w-4 h-4" strokeWidth={2.8} />
+              <span>Listen</span>
+            </button>
+            {status !== 'success' && countInBasket > 0 && (
+              <button
+                type="button"
+                onClick={handleEmptyBasket}
+                className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFFDF8] text-[#785A3A] font-display font-bold text-xs sm:text-sm border-2 border-[#E2D3BC] cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" strokeWidth={2.8} />
+                <span>Empty</span>
+              </button>
+            )}
           </div>
 
           {/* Outside items tray */}
