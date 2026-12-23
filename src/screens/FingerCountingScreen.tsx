@@ -362,13 +362,13 @@ export function FingerCountingScreen({
             )}
           </div>
 
-          <div className="rounded-2xl sm:rounded-3xl bg-[#F0F9FF] border-2 border-[#BAE6FD] px-2.5 sm:px-4 py-3 sm:py-6">
+          <div className="rounded-2xl sm:rounded-3xl bg-[#F0F9FF] border-2 border-[#BAE6FD] px-0.5 sm:px-4 pt-3 pb-2 sm:pt-4 sm:pb-3">
             <FingerHands
               raisedCount={mode === 'explore' ? raisedCount : quizRound.target}
               raisedMask={mode === 'explore' ? raisedMask : undefined}
               interactive={mode === 'explore'}
               onToggleFinger={handleToggleFinger}
-              size="md"
+              size="lg"
               showNumbers={
                 mode === 'explore' || quizStatus === 'success' || showNumbersHint
               }
@@ -377,7 +377,7 @@ export function FingerCountingScreen({
 
           {mode === 'explore' ? (
             <div className="flex flex-col items-center gap-2.5 sm:gap-3.5">
-              <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+              <div className="grid grid-cols-5 sm:flex sm:flex-wrap items-center justify-center gap-1.5 sm:gap-2">
                 {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
                   const active = raisedCount === num;
                   return (
