@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Hand, Lightbulb, Play, RotateCcw, Sparkles, Volume2 } from 'lucide-react';
+import { Hand, Lightbulb, Play, RotateCcw, Volume2 } from 'lucide-react';
 import { ANIMALS, PRAISE_PHRASES, RETRY_PHRASES } from '../game/catalog';
 import {
   FingerQuizRound,
@@ -449,21 +449,11 @@ export function FingerCountingScreen({
                 })}
               </div>
 
-              {feedback && (
+              {quizStatus !== 'success' && feedback && (
                 <div
-                  className={`rounded-2xl px-4 py-2 font-display font-bold text-sm sm:text-lg border-2 anim-pop-in text-center ${
-                    quizStatus === 'success'
-                      ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
-                      : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
-                  }`}
+                  className="rounded-2xl px-4 py-2 font-display font-bold text-sm sm:text-lg border-2 anim-pop-in text-center bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]"
                 >
                   {feedback}
-                  {rewardNote && (
-                    <div className="mt-0.5 flex items-center justify-center gap-1 text-xs sm:text-sm text-[#BE185D]">
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>{rewardNote}</span>
-                    </div>
-                  )}
                 </div>
               )}
 

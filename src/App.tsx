@@ -83,6 +83,7 @@ export default function App() {
   const [confettiKey, setConfettiKey] = useState(0);
   const [showGrownUps, setShowGrownUps] = useState(false);
   const [showProfiles, setShowProfiles] = useState(false);
+  const [showGameControls, setShowGameControls] = useState(false);
   const [toastReward, setToastReward] = useState<{
     title: string;
     subtitle: string;
@@ -433,6 +434,7 @@ export default function App() {
             musicEnabled={progress.musicEnabled}
             showBack={screen !== 'hub'}
             compact={isGameScreen}
+            showControls={showGameControls}
             onBack={() => navigate('hub')}
             onHome={() => navigate('title')}
             onOpenStickers={() => navigate('stickers')}
@@ -440,6 +442,7 @@ export default function App() {
             onToggleVoice={handleToggleVoice}
             onToggleSound={handleToggleSound}
             onToggleMusic={handleToggleMusic}
+            onToggleControls={() => setShowGameControls(!showGameControls)}
           />
 
           {screen === 'hub' && (
@@ -462,6 +465,8 @@ export default function App() {
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
               audioControls={audioControls}
+              showControls={showGameControls}
+              onToggleControls={() => setShowGameControls(!showGameControls)}
               onChangeDifficulty={(d) => handleChangeDifficulty('tracing', d)}
               onRoundComplete={(s) => handleRoundComplete('tracing', s)}
               onGoHub={() => navigate('hub')}

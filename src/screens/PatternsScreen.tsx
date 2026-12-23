@@ -296,13 +296,9 @@ export function PatternsScreen({
               })}
             </div>
 
-            {feedback && (
+            {status !== 'success' && feedback && (
               <div
-                className={`rounded-2xl px-4 py-2 font-display font-bold text-sm sm:text-lg border-2 text-center anim-pop-in ${
-                  status === 'success'
-                    ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
-                    : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
-                }`}
+                className="rounded-2xl px-4 py-2 font-display font-bold text-sm sm:text-lg border-2 text-center anim-pop-in bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]"
               >
                 {feedback}
               </div>

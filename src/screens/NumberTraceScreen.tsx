@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Eraser, Eye, Lightbulb, Play, Sparkles, Volume2 } from 'lucide-react';
+import { Eraser, Eye, Lightbulb, Play, Volume2 } from 'lucide-react';
 import { ANIMALS } from '../game/catalog';
 import {
   ActivityDifficulty,
@@ -57,10 +57,13 @@ export function NumberTraceScreen({
   voiceEnabled,
   soundEnabled,
   audioControls,
+  showControls,
+  onToggleControls,
   onChangeDifficulty,
   onRoundComplete,
   onGoHub,
 }: NumberTraceScreenProps) {
+  const [wrongTriesCount, setWrongTriesCount] = useState(0);
   const [difficulty, setDifficulty] = useState<ActivityDifficulty>(initialDifficulty);
   const [mode, setMode] = useState<'quiz' | 'practice'>('quiz');
   const [round, setRound] = useState<TracingRound>(() =>
@@ -316,10 +319,12 @@ export function NumberTraceScreen({
     if (!nextEval.isComplete) {
       if (nextEval.isOffPath) {
         setMood('hint');
-        setFeedback('Follow the dotted number shape! Tap Clear & Redo to try again!');
-      } else if (nextEval.overallCoverage >= 0.4) {
-        setMood('hint');
-        setFeedback('Almost! Keep tracing all the way to the finish!');
+        const nextWrong = wrongTriesCount + 1;
+        setWrongTriesCount(nextWrong);
+        if (nextWrong >= 3) {
+          speakText('Keep going! Follow the dotted line carefully!', voiceEnabled);
+          setWrongTriesCount(0);
+        }
       }
     }
   };
@@ -391,7 +396,12 @@ export function NumberTraceScreen({
 
   return (
     <>
-      <GameLayoutShell bottomControls={bottomControls} audioControls={audioControls}>
+      <GameLayoutShell
+        bottomControls={bottomControls}
+        audioControls={audioControls}
+        showControls={showControls}
+        onToggleControls={onToggleControls}
+      >
         <section className="rounded-[28px] bg-[#FFFDF8] border-3 border-[#F9A8D4] shadow-[0_8px_0_#DB277722,0_14px_24px_rgba(74,48,24,0.08)] p-3 sm:p-5 flex flex-col gap-2.5 sm:gap-4">
           {/* Compact Top Play Header */}
           <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
@@ -443,6 +453,51 @@ export function NumberTraceScreen({
             )}
           </div>
 
+          {/* Visible Action Buttons Toolbar */}
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={handleShowDemo}
+              aria-label="Show me how to trace"
+              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] shadow-[0_3px_0_#38BDF8] cursor-pointer"
+            >
+              <Play className="w-4 h-4" strokeWidth={2.5} />
+              <span>Show Me</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                speakText(traceDef.hint, voiceEnabled);
+                setMood('hint');
+              }}
+              aria-label="Hint"
+              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FCD34D] shadow-[0_3px_0_#F59E0B] cursor-pointer"
+            >
+              <Lightbulb className="w-4 h-4" strokeWidth={2.5} />
+              <span>Hint</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                speakText(round.prompt, voiceEnabled);
+              }}
+              aria-label="Listen to instructions"
+              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#DCFCE7] text-[#15803D] font-display font-bold text-xs sm:text-sm border-2 border-[#86EFAC] shadow-[0_3px_0_#4ADE80] cursor-pointer"
+            >
+              <Volume2 className="w-4 h-4" strokeWidth={2.5} />
+              <span>Listen</span>
+            </button>
+            <button
+              type="button"
+              onClick={resetCanvas}
+              aria-label="Clear and redraw"
+              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#FCE7F3] text-[#9D174D] font-display font-bold text-xs sm:text-sm border-2 border-[#F9A8D4] shadow-[0_3px_0_#EC4899] cursor-pointer"
+            >
+              <Eraser className="w-4 h-4" strokeWidth={2.5} />
+              <span>Clear</span>
+            </button>
+          </div>
+
           {/* Practice number picker */}
           {mode === 'practice' && (
             <div className="flex flex-wrap items-center justify-center gap-1.5">
@@ -467,8 +522,8 @@ export function NumberTraceScreen({
           )}
 
           <div className="flex flex-col md:flex-row items-center justify-center gap-3 sm:gap-8">
-            {/* Interactive Chalkboard / Meadow Slate */}
-            <div className="relative w-full max-w-[240px] sm:max-w-[310px] aspect-square rounded-[28px] bg-[#FFFBF0] border-4 border-[#F472B6] shadow-[0_6px_0_#DB277733,inset_0_4px_12px_rgba(74,48,24,0.06)] overflow-hidden">
+            {/* Interactive Chalkboard / Meadow Slate (Bigger size) */}
+            <div className="relative w-full max-w-[320px] sm:max-w-[440px] aspect-square rounded-[28px] bg-[#FFFBF0] border-4 border-[#F472B6] shadow-[0_6px_0_#DB277733,inset_0_4px_12px_rgba(74,48,24,0.06)] overflow-hidden">
               <svg
                 ref={svgRef}
                 viewBox="0 0 100 100"
@@ -673,26 +728,6 @@ export function NumberTraceScreen({
                   />
                 </div>
               </div>
-
-              {feedback && (
-                <div
-                  className={`w-full rounded-2xl border-2 px-3.5 py-2 text-center font-display font-bold text-sm sm:text-base anim-pop-in ${
-                    status === 'success'
-                      ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
-                      : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
-                  }`}
-                >
-                  <div className="flex items-center justify-center gap-1">
-                    <Sparkles
-                      className={`w-4 h-4 ${
-                        status === 'success' ? 'text-[#16A34A]' : 'text-[#D97706]'
-                      }`}
-                    />
-                    <span>{status === 'success' ? 'Shiny Number!' : 'Keep Going!'}</span>
-                  </div>
-                  {feedback}
-                </div>
-              )}
 
               {status === 'success' && mode === 'quiz' && completed < ROUND_LENGTH && (
                 <AnimatedNextButton

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Lightbulb, RefreshCw, Sparkles, Volume2 } from 'lucide-react';
+import { Check, Lightbulb, RefreshCw, Volume2 } from 'lucide-react';
 import { ANIMALS, PRAISE_PHRASES, RETRY_PHRASES } from '../game/catalog';
 import {
   ActivityDifficulty,
@@ -482,21 +482,11 @@ export function CountingBasketScreen({
             </div>
 
             <div className="flex flex-col items-center gap-2.5 w-full max-w-[260px]">
-              {feedbackMsg && (
+              {status !== 'success' && feedbackMsg && (
                 <div
-                  className={`w-full rounded-2xl px-3.5 py-2.5 text-center font-display font-bold text-sm sm:text-base border-2 anim-pop-in ${
-                    status === 'success'
-                      ? 'bg-[#DCFCE7] border-[#4ADE80] text-[#14532D]'
-                      : 'bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]'
-                  }`}
+                  className="w-full rounded-2xl px-3.5 py-2.5 text-center font-display font-bold text-sm sm:text-base border-2 anim-pop-in bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]"
                 >
                   {feedbackMsg}
-                  {rewardNote && (
-                    <div className="mt-0.5 flex items-center justify-center gap-1 text-xs sm:text-sm text-[#BE185D]">
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>{rewardNote}</span>
-                    </div>
-                  )}
                 </div>
               )}
 

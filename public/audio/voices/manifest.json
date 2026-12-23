@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T09:02:34.903Z",
+  "generatedAt": "2026-12-23T11:09:24.129Z",
   "savedIds": [
     "clock_explore_intro",
     "clock_hint_10_00",
@@ -13,6 +13,7 @@
     "clock_hint_1_15",
     "clock_hint_1_30",
     "clock_hint_1_45",
+    "count_6_carrot",
     "guide_addition",
     "guide_clock",
     "guide_compare",
@@ -45,6 +46,7 @@
     "praise_4",
     "praise_5",
     "praise_6",
+    "prompt_clock",
     "retry_1",
     "retry_2",
     "retry_3",
@@ -60,13 +62,15 @@
     "story_oliver_2",
     "story_pip_1",
     "story_pip_2",
+    "trace_prompt_5",
     "ui_hub_listen_games",
     "ui_hub_welcome",
+    "ui_next_reminder",
     "ui_sticker_wallpaper_saved",
     "ui_sticker_welcome",
     "ui_title_welcome",
     "ui_voice_on"
   ],
   "totalCount": 346,
-  "totalBytes": 6734524
+  "totalBytes": 6811408
 }
