@@ -34,12 +34,18 @@ export function isBackendVoiceApiAvailable(): boolean {
   return backendApiAvailable !== false;
 }
 
-function applyManifestIds(data: { savedIds?: unknown; totalCount?: unknown } | null): void {
+function applyManifestIds(
+  data: { savedIds?: unknown; totalCount?: unknown } | null,
+  replaceExisting = false
+): void {
   if (!data) return;
   if (typeof data.totalCount === 'number' && data.totalCount > 0) {
     manifestTotalCount = data.totalCount;
   }
   if (Array.isArray(data.savedIds)) {
+    if (replaceExisting && data.savedIds.length > 0) {
+      savedVoiceIds.clear();
+    }
     for (const id of data.savedIds) {
       if (typeof id === 'string') savedVoiceIds.add(id);
     }
@@ -59,7 +65,10 @@ export async function refreshSavedVoiceManifest(): Promise<void> {
     if (staticRes.ok) {
       const ct = staticRes.headers.get('content-type') || '';
       if (ct.includes('json')) {
-        applyManifestIds((await staticRes.json()) as { savedIds?: unknown; totalCount?: unknown });
+        applyManifestIds(
+          (await staticRes.json()) as { savedIds?: unknown; totalCount?: unknown },
+          true
+        );
       }
     }
   } catch {
@@ -85,8 +94,9 @@ export async function refreshSavedVoiceManifest(): Promise<void> {
 export function loadSavedVoiceManifest(): void {
   if (typeof window === 'undefined' || manifestLoaded) return;
   manifestLoaded = true;
-  void refreshSavedVoiceManifest();
-  scheduleVoicePreload();
+  void refreshSavedVoiceManifest().finally(() => {
+    scheduleVoicePreload();
+  });
 
   if (!manifestListenersAttached) {
     manifestListenersAttached = true;
@@ -389,6 +399,8 @@ export function preloadVoiceClips(): Promise<number> {
           try {
             const res = await fetch(url, { cache: 'force-cache' });
             if (!res.ok) return;
+            const ct = (res.headers.get('content-type') || '').toLowerCase();
+            if (ct.includes('text/html')) return;
             const blob = await res.blob();
             if (blob.size < 64) return;
             const objectUrl = URL.createObjectURL(blob);

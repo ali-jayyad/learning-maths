@@ -68,7 +68,7 @@ import {
   unlockMusic,
 } from './utils/music';
 import { StarIcon, StickerIconSvg } from './components/StorybookArt';
-import { preloadCoreArtwork } from './utils/offlineManager';
+import { preloadCoreArtwork, warmAppShellOffline } from './utils/offlineManager';
 
 export default function App() {
   const [screen, setScreen] = useState<ScreenId>(() => {
@@ -121,6 +121,7 @@ export default function App() {
   useEffect(() => {
     prewarmMusic();
     preloadCoreArtwork();
+    warmAppShellOffline();
     if (getActiveProfile(storeRef.current).progress.musicEnabled && !isMusicRunning()) {
       tryAutoStartMusic();
     }

@@ -1,10 +1,11 @@
 {
-  "generatedAt": "2026-12-23T11:42:10.442Z",
+  "generatedAt": "2026-12-23T12:19:50.682Z",
   "savedIds": [
     "clock_hint_10_15",
     "clock_hint_10_30",
     "clock_hint_11_15",
     "clock_hint_1_15",
+    "finger_explore_prompt",
     "guide_addition",
     "guide_clock",
     "guide_compare",
@@ -60,5 +61,5 @@
     "ui_voice_on"
   ],
   "totalCount": 346,
-  "totalBytes": 6190156
+  "totalBytes": 6223657
 }

@@ -53,19 +53,43 @@ export default defineConfig(() => {
                 return sum;
               }
             }, 0);
-            fs.writeFileSync(
-              outManifest,
-              JSON.stringify(
-                {
-                  generatedAt: new Date().toISOString(),
-                  savedIds,
-                  totalCount: Math.max(346, savedIds.length),
-                  totalBytes,
-                },
-                null,
-                2
-              ) + '\n'
-            );
+            const totalCount = Math.max(346, savedIds.length);
+            let shouldWrite = true;
+            if (fs.existsSync(outManifest)) {
+              try {
+                const prev = JSON.parse(fs.readFileSync(outManifest, 'utf8')) as {
+                  savedIds?: string[];
+                  totalCount?: number;
+                  totalBytes?: number;
+                };
+                if (
+                  prev.totalCount === totalCount &&
+                  prev.totalBytes === totalBytes &&
+                  Array.isArray(prev.savedIds) &&
+                  prev.savedIds.length === savedIds.length &&
+                  prev.savedIds.every((id, idx) => id === savedIds[idx])
+                ) {
+                  shouldWrite = false;
+                }
+              } catch {
+                shouldWrite = true;
+              }
+            }
+            if (shouldWrite) {
+              fs.writeFileSync(
+                outManifest,
+                JSON.stringify(
+                  {
+                    generatedAt: new Date().toISOString(),
+                    savedIds,
+                    totalCount,
+                    totalBytes,
+                  },
+                  null,
+                  2
+                ) + '\n'
+              );
+            }
           }
         },
         closeBundle(error?: Error): void {
@@ -91,7 +115,6 @@ export default defineConfig(() => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
-          'audio/voices/manifest.json',
         ],
         manifest: {
           id: './',
@@ -126,7 +149,7 @@ export default defineConfig(() => {
           ],
         },
         injectManifest: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,mp3,json,woff,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,mp3,json,webmanifest,woff,woff2}'],
           globIgnores: ['**/node_modules/**/*', 'sw.js', 'workbox-*.js', 'src/assets/**/*', 'mediapipe/**/*'],
           additionalManifestEntries: getArtworkManifestEntries(),
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,

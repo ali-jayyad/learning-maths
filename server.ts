@@ -747,7 +747,17 @@ async function startServer() {
     const distDir = path.resolve(__dirname, 'dist');
     const indexHtml = path.join(distDir, 'index.html');
     app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res) => {
+      const reqPath = req.path || '';
+      if (
+        reqPath.startsWith('/api/') ||
+        /\.(?:mp3|wav|m4a|ogg|js|mjs|css|json|webmanifest|png|jpe?g|svg|webp|ico|wasm|tflite|woff2?|map)$/i.test(
+          reqPath
+        )
+      ) {
+        res.status(404).send('Not found');
+        return;
+      }
       if (fs.existsSync(indexHtml)) {
         res.sendFile(indexHtml);
       } else {

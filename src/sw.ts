@@ -78,12 +78,28 @@ async function matchAcrossCaches(
   return undefined;
 }
 
+type CacheExpectKind = 'html' | 'audio' | 'image' | 'json' | 'asset' | 'any';
+
+function isResponseCacheableForKind(response: Response, kind: CacheExpectKind): boolean {
+  if (!response) return false;
+  if (response.type === 'opaque') return kind !== 'html';
+  if (!response.ok) return false;
+  const ct = (response.headers.get('content-type') || '').toLowerCase();
+  if (kind === 'html') return !ct || ct.includes('text/html');
+  if (kind === 'audio') return !ct.includes('text/html') && (!ct || ct.includes('audio') || ct.includes('octet-stream'));
+  if (kind === 'image') return !ct.includes('text/html') && (!ct || ct.includes('image') || ct.includes('svg'));
+  if (kind === 'json') return !ct.includes('text/html') && (!ct || ct.includes('json') || ct.includes('manifest'));
+  if (kind === 'asset') return !ct.includes('text/html');
+  return true;
+}
+
 async function safeCachePut(
   cacheName: string,
   request: Request | string,
-  response: Response
+  response: Response,
+  kind: CacheExpectKind = 'any'
 ): Promise<void> {
-  if (!response || (!response.ok && response.type !== 'opaque')) return;
+  if (!isResponseCacheableForKind(response, kind)) return;
   try {
     const cache = await caches.open(cacheName);
     await cache.put(request, response.clone());
@@ -106,20 +122,22 @@ async function handleNavigation(request: Request): Promise<Response> {
   const { rootUrl, indexUrl } = getScopeUrls();
 
   // In production builds, serve the Workbox-precached index.html immediately for
-  // instant Home Screen launches even on 1-bar mobile internet; Workbox updates it automatically.
+  // instant Home Screen launches even offline or on 1-bar mobile internet.
   const precachedShell =
-    (await matchPrecache(indexUrl)) ?? (await matchPrecache('index.html'));
+    (await matchPrecache(indexUrl)) ??
+    (await matchPrecache('index.html')) ??
+    (await matchPrecache('./index.html'));
   if (precachedShell) {
     return precachedShell;
   }
 
   try {
     const networkRes = await fetchWithTimeout(request, 1400);
-    if (networkRes && networkRes.ok) {
+    if (networkRes && isResponseCacheableForKind(networkRes, 'html')) {
       await Promise.all([
-        safeCachePut(SHELL_CACHE_NAME, request, networkRes),
-        safeCachePut(SHELL_CACHE_NAME, indexUrl, networkRes),
-        safeCachePut(SHELL_CACHE_NAME, rootUrl, networkRes),
+        safeCachePut(SHELL_CACHE_NAME, request, networkRes, 'html'),
+        safeCachePut(SHELL_CACHE_NAME, indexUrl, networkRes, 'html'),
+        safeCachePut(SHELL_CACHE_NAME, rootUrl, networkRes, 'html'),
       ]);
       return networkRes;
     }
@@ -149,7 +167,8 @@ async function handleNavigation(request: Request): Promise<Response> {
 async function handleCacheFirst(
   request: Request,
   primaryCacheName: string,
-  extraCaches: readonly string[] = []
+  extraCaches: readonly string[] = [],
+  kind: CacheExpectKind = 'any'
 ): Promise<Response> {
   const cached = await matchAcrossCaches(request, [primaryCacheName, ...extraCaches]);
   if (cached) {
@@ -165,8 +184,8 @@ async function handleCacheFirst(
 
   try {
     const netRes = await fetch(request);
-    if (netRes && (netRes.ok || netRes.type === 'opaque')) {
-      await safeCachePut(primaryCacheName, request, netRes);
+    if (netRes && isResponseCacheableForKind(netRes, kind)) {
+      await safeCachePut(primaryCacheName, request, netRes, kind);
     }
     return netRes;
   } catch (err) {
@@ -179,12 +198,13 @@ async function handleCacheFirst(
 async function handleNetworkFirst(
   request: Request,
   primaryCacheName: string,
-  timeoutMs = 2600
+  timeoutMs = 1500,
+  kind: CacheExpectKind = 'any'
 ): Promise<Response> {
   try {
     const netRes = await fetchWithTimeout(request, timeoutMs);
-    if (netRes && netRes.ok) {
-      await safeCachePut(primaryCacheName, request, netRes);
+    if (netRes && isResponseCacheableForKind(netRes, kind)) {
+      await safeCachePut(primaryCacheName, request, netRes, kind);
       return netRes;
     }
     const cached = await matchAcrossCaches(request, [primaryCacheName]);
@@ -211,7 +231,13 @@ registerRoute(
     url.origin === swSelf.location.origin &&
     (/\.(?:jpe?g|png|svg|webp|ico|webmanifest)$/i.test(url.pathname) ||
       url.pathname.includes('/src/assets/images/')),
-  ({ request }) => handleCacheFirst(request, IMAGES_CACHE_NAME, [SHELL_CACHE_NAME])
+  ({ request, url }) =>
+    handleCacheFirst(
+      request,
+      IMAGES_CACHE_NAME,
+      [SHELL_CACHE_NAME],
+      url.pathname.endsWith('.webmanifest') ? 'json' : 'image'
+    )
 );
 
 // 3. Pre-saved Voice MP3s — CacheFirst with Range-request support for iOS Safari audio
@@ -220,7 +246,7 @@ registerRoute(
     request.method === 'GET' &&
     url.origin === swSelf.location.origin &&
     /\/audio\/voices\/.*\.mp3$/i.test(url.pathname),
-  ({ request }) => handleCacheFirst(request, VOICES_CACHE_NAME)
+  ({ request }) => handleCacheFirst(request, VOICES_CACHE_NAME, [], 'audio')
 );
 
 // 4. Static Voice Manifest — NetworkFirst with offline fallback
@@ -230,7 +256,7 @@ registerRoute(
     url.origin === swSelf.location.origin &&
     (/\/audio\/voices\/manifest\.json$/i.test(url.pathname) ||
       url.pathname === '/api/voices/manifest'),
-  ({ request }) => handleNetworkFirst(request, VOICES_CACHE_NAME, 2000)
+  ({ request }) => handleNetworkFirst(request, VOICES_CACHE_NAME, 1500, 'json')
 );
 
 // 5. On-device MediaPipe Selfie ML models (.tflite, .wasm, .js) — CacheFirst
@@ -239,20 +265,20 @@ registerRoute(
     request.method === 'GET' &&
     url.origin === swSelf.location.origin &&
     /\/mediapipe\//i.test(url.pathname),
-  ({ request }) => handleCacheFirst(request, ML_CACHE_NAME)
+  ({ request }) => handleCacheFirst(request, ML_CACHE_NAME, [], 'asset')
 );
 
 // 6. Google Fonts Stylesheets & Font Files — CacheFirst + offline store
 registerRoute(
   ({ request, url }) =>
     request.method === 'GET' && url.origin === 'https://fonts.googleapis.com',
-  ({ request }) => handleCacheFirst(request, FONTS_CSS_CACHE_NAME)
+  ({ request }) => handleCacheFirst(request, FONTS_CSS_CACHE_NAME, [], 'asset')
 );
 
 registerRoute(
   ({ request, url }) =>
     request.method === 'GET' && url.origin === 'https://fonts.gstatic.com',
-  ({ request }) => handleCacheFirst(request, FONTS_BIN_CACHE_NAME)
+  ({ request }) => handleCacheFirst(request, FONTS_BIN_CACHE_NAME, [], 'asset')
 );
 
 // 7. Production hashed bundles (/assets/*) — CacheFirst
@@ -261,7 +287,7 @@ registerRoute(
     request.method === 'GET' &&
     url.origin === swSelf.location.origin &&
     /\/assets\/.*\.(?:js|css|woff2?)$/i.test(url.pathname),
-  ({ request }) => handleCacheFirst(request, SHELL_CACHE_NAME)
+  ({ request }) => handleCacheFirst(request, SHELL_CACHE_NAME, [], 'asset')
 );
 
 // 8. Vite Dev / Unhashed App Shell Modules (/src/*, /@vite/*, /@id/*, /@react-refresh, /node_modules/*)
@@ -274,5 +300,5 @@ registerRoute(
       url.pathname.startsWith('/@') ||
       url.pathname.startsWith('/node_modules/') ||
       /\.(?:js|mjs|ts|tsx|css|woff2?)$/i.test(url.pathname)),
-  ({ request }) => handleNetworkFirst(request, SHELL_CACHE_NAME, 2500)
+  ({ request }) => handleNetworkFirst(request, SHELL_CACHE_NAME, 1500, 'asset')
 );

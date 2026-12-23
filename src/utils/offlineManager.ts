@@ -5,6 +5,7 @@ import { msUntilNextQuotaReset } from '../game/voiceSyncLogic';
 import { resolveAppUrl } from './assetUrl';
 
 export const OFFLINE_CACHE_NAME = 'sunny-paws-offline-v1';
+const SHELL_CACHE_NAME = 'sunny-paws-app-shell-v1';
 const LAST_SYNC_KEY = 'sunny_paws_offline_last_sync_v1';
 const GOOGLE_FONTS_URL =
   'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap';
@@ -180,13 +181,32 @@ async function checkShellCached(cache: Cache): Promise<boolean> {
   const rootUrl = resolveAppUrl('');
   const indexUrl = resolveAppUrl('index.html');
   const checks = [rootUrl, indexUrl];
+  let shellCache: Cache | null = null;
+  try {
+    shellCache = await caches.open(SHELL_CACHE_NAME);
+  } catch {
+    shellCache = null;
+  }
   for (const url of checks) {
     const hit =
       (await cache.match(url, { ignoreSearch: true })) ??
+      (shellCache ? await shellCache.match(url, { ignoreSearch: true }) : undefined) ??
       (await caches.match(url, { ignoreSearch: true }));
     if (hit) return true;
   }
   return false;
+}
+
+type OfflineContentKind = 'html' | 'audio' | 'image' | 'json' | 'asset';
+
+function isValidOfflineResponse(res: Response, kind: OfflineContentKind): boolean {
+  if (!res || !res.ok) return false;
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  if (kind === 'html') return !ct || ct.includes('text/html');
+  if (kind === 'audio') return !ct.includes('text/html') && (!ct || ct.includes('audio') || ct.includes('octet-stream'));
+  if (kind === 'image') return !ct.includes('text/html') && (!ct || ct.includes('image') || ct.includes('svg'));
+  if (kind === 'json') return !ct.includes('text/html') && (!ct || ct.includes('json') || ct.includes('manifest'));
+  return !ct.includes('text/html');
 }
 
 export async function inspectOfflineStatus(
@@ -298,6 +318,13 @@ function collectActiveRuntimeShellUrls(alreadyQueued: Set<string>): string[] {
   }
 
   if (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function') {
+    if (typeof performance.setResourceTimingBufferSize === 'function') {
+      try {
+        performance.setResourceTimingBufferSize(1000);
+      } catch {
+        // Ignore if unsupported
+      }
+    }
     const origin = window.location.origin;
     const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
     for (const entry of entries) {
@@ -357,6 +384,7 @@ export async function downloadAllOfflineContent(
   }
 
   const cache = await caches.open(OFFLINE_CACHE_NAME);
+  const shellCache = await caches.open(SHELL_CACHE_NAME);
   let downloaded = 0;
   let failed = 0;
 
@@ -374,7 +402,8 @@ export async function downloadAllOfflineContent(
       batch.map(async (entry) => {
         try {
           const response = await fetch(entry.url, { cache: 'reload' });
-          if (response.ok) {
+          const kind: OfflineContentKind = entry.category === 'voice' ? 'audio' : 'image';
+          if (isValidOfflineResponse(response, kind)) {
             await cache.put(new Request(entry.url), response.clone());
             downloaded += 1;
           } else {
@@ -399,12 +428,21 @@ export async function downloadAllOfflineContent(
       batch.map(async (shellUrl) => {
         try {
           const res = await fetch(shellUrl, { cache: 'reload' });
-          if (res.ok) {
+          const isHtml = shellUrl === indexUrl || shellUrl === rootUrl;
+          const kind: OfflineContentKind = isHtml
+            ? 'html'
+            : /\.(?:json|webmanifest)(?:\?|$)/i.test(shellUrl)
+              ? 'json'
+              : 'asset';
+          if (isValidOfflineResponse(res, kind)) {
             await cache.put(new Request(shellUrl), res.clone());
-            if (shellUrl === indexUrl || shellUrl === rootUrl) {
+            await shellCache.put(new Request(shellUrl), res.clone());
+            if (isHtml) {
               // Ensure both '/' and 'index.html' serve the cached HTML shell offline on iPhone Home Screen
               await cache.put(new Request(rootUrl), res.clone());
               await cache.put(new Request(indexUrl), res.clone());
+              await shellCache.put(new Request(rootUrl), res.clone());
+              await shellCache.put(new Request(indexUrl), res.clone());
             }
           }
         } catch {
@@ -423,6 +461,90 @@ export async function downloadAllOfflineContent(
   onProgress?.(totalWork, totalWork, 'All done!');
   const snapshot = await inspectOfflineStatus(hostedVoiceIds);
   return { snapshot, downloaded, failed };
+}
+
+let shellWarmStarted = false;
+
+/**
+ * Quietly cache the active HTML shell, manifest, and loaded JS/CSS bundles on first visit
+ * so the app launches offline even before a parent manually taps "Download All for Offline".
+ */
+export function warmAppShellOffline(): void {
+  if (typeof window === 'undefined' || !('caches' in window) || shellWarmStarted) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  shellWarmStarted = true;
+
+  const run = async () => {
+    try {
+      const shellCache = await caches.open(SHELL_CACHE_NAME);
+      const rootUrl = resolveAppUrl('');
+      const indexUrl = resolveAppUrl('index.html');
+      const skipMlUrls = new Set([
+        resolveAppUrl('mediapipe/selfie_segmenter.tflite'),
+        resolveAppUrl('mediapipe/wasm/vision_wasm_internal.js'),
+        resolveAppUrl('mediapipe/wasm/vision_wasm_internal.wasm'),
+      ]);
+      const urls = collectActiveRuntimeShellUrls(skipMlUrls);
+      const BATCH = 6;
+      for (let i = 0; i < urls.length; i += BATCH) {
+        const batch = urls.slice(i, i + BATCH);
+        await Promise.all(
+          batch.map(async (url) => {
+            try {
+              const existing = await shellCache.match(url, { ignoreSearch: false });
+              if (existing) return;
+              const isHtml = url === indexUrl || url === rootUrl;
+              const kind: OfflineContentKind = isHtml
+                ? 'html'
+                : /\.(?:json|webmanifest)(?:\?|$)/i.test(url)
+                  ? 'json'
+                  : 'asset';
+              const res = await fetch(url, { cache: 'default' });
+              if (!isValidOfflineResponse(res, kind)) return;
+              await shellCache.put(new Request(url), res.clone());
+              if (isHtml) {
+                await shellCache.put(new Request(rootUrl), res.clone());
+                await shellCache.put(new Request(indexUrl), res.clone());
+              }
+            } catch {
+              // Non-fatal
+            }
+          })
+        );
+      }
+
+      // Ensure core hero & character images requested before SW activation are saved for offline dev/first-load.
+      const imagesCache = await caches.open('sunny-paws-images-v1');
+      const coreImageUrls = Array.from(new Set(Object.values(ASSETS) as string[]));
+      await Promise.all(
+        coreImageUrls.map(async (imgUrl) => {
+          try {
+            const hit =
+              (await imagesCache.match(imgUrl, { ignoreSearch: true })) ??
+              (await caches.match(imgUrl, { ignoreSearch: true }));
+            if (hit) return;
+            const res = await fetch(imgUrl, { cache: 'default' });
+            if (isValidOfflineResponse(res, 'image')) {
+              await imagesCache.put(new Request(imgUrl), res.clone());
+            }
+          } catch {
+            // Non-fatal
+          }
+        })
+      );
+    } catch {
+      // Non-fatal
+    }
+  };
+
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+  };
+  if (typeof win.requestIdleCallback === 'function') {
+    win.requestIdleCallback(() => void run(), { timeout: 1500 });
+  } else {
+    window.setTimeout(() => void run(), 450);
+  }
 }
 
 let artworkPreloaded = false;
