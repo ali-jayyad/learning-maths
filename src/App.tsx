@@ -168,6 +168,7 @@ export default function App() {
   const navigate = (next: ScreenId) => {
     playTapSfx(getActiveProfile(storeRef.current).progress.soundEnabled);
     stopSpeaking();
+    setShowGameControls(false);
     setScreen(next);
   };
 
@@ -481,6 +482,8 @@ export default function App() {
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
               audioControls={audioControls}
+              showControls={showGameControls}
+              onToggleControls={() => setShowGameControls(!showGameControls)}
               onChangeDifficulty={(d) => handleChangeDifficulty('clock', d)}
               onRoundComplete={(s) => handleRoundComplete('clock', s)}
               onGentleRetry={() => handleGentleRetry('clock')}
@@ -495,6 +498,8 @@ export default function App() {
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
               audioControls={audioControls}
+              showControls={showGameControls}
+              onToggleControls={() => setShowGameControls(!showGameControls)}
               onChangeDifficulty={(d) => handleChangeDifficulty('counting', d)}
               onRoundComplete={(s) => handleRoundComplete('counting', s)}
               onGoHub={() => navigate('hub')}
@@ -507,6 +512,8 @@ export default function App() {
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
               audioControls={audioControls}
+              showControls={showGameControls}
+              onToggleControls={() => setShowGameControls(!showGameControls)}
               onRoundComplete={(s) => handleRoundComplete('fingers', s)}
               onGentleRetry={() => handleGentleRetry('fingers')}
               onGoHub={() => navigate('hub')}
@@ -521,6 +528,8 @@ export default function App() {
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
               audioControls={audioControls}
+              showControls={showGameControls}
+              onToggleControls={() => setShowGameControls(!showGameControls)}
               onChangeDifficulty={(d) => handleChangeDifficulty('addition', d)}
               onRoundComplete={(s) => handleRoundComplete('addition', s)}
               onGentleRetry={() => handleGentleRetry('addition')}
@@ -536,6 +545,8 @@ export default function App() {
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
               audioControls={audioControls}
+              showControls={showGameControls}
+              onToggleControls={() => setShowGameControls(!showGameControls)}
               onChangeDifficulty={(d) => handleChangeDifficulty('subtraction', d)}
               onRoundComplete={(s) => handleRoundComplete('subtraction', s)}
               onGentleRetry={() => handleGentleRetry('subtraction')}
@@ -550,6 +561,8 @@ export default function App() {
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
               audioControls={audioControls}
+              showControls={showGameControls}
+              onToggleControls={() => setShowGameControls(!showGameControls)}
               onChangeDifficulty={(d) => handleChangeDifficulty('compare', d)}
               onRoundComplete={(s) => handleRoundComplete('compare', s)}
               onGentleRetry={() => handleGentleRetry('compare')}
@@ -564,6 +577,8 @@ export default function App() {
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
               audioControls={audioControls}
+              showControls={showGameControls}
+              onToggleControls={() => setShowGameControls(!showGameControls)}
               onChangeDifficulty={(d) => handleChangeDifficulty('patterns', d)}
               onRoundComplete={(s) => handleRoundComplete('patterns', s)}
               onGentleRetry={() => handleGentleRetry('patterns')}
@@ -578,6 +593,8 @@ export default function App() {
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
               audioControls={audioControls}
+              showControls={showGameControls}
+              onToggleControls={() => setShowGameControls(!showGameControls)}
               onChangeDifficulty={(d) => handleChangeDifficulty('shapes', d)}
               onRoundComplete={(s) => handleRoundComplete('shapes', s)}
               onGentleRetry={() => handleGentleRetry('shapes')}
@@ -592,6 +609,8 @@ export default function App() {
               voiceEnabled={progress.voiceEnabled}
               soundEnabled={progress.soundEnabled}
               audioControls={audioControls}
+              showControls={showGameControls}
+              onToggleControls={() => setShowGameControls(!showGameControls)}
               onChangeDifficulty={(d) => handleChangeDifficulty('order', d)}
               onRoundComplete={(s) => handleRoundComplete('order', s)}
               onGentleRetry={() => handleGentleRetry('order')}

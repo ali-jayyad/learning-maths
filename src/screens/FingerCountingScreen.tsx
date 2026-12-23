@@ -30,6 +30,8 @@ interface FingerCountingScreenProps {
   voiceEnabled: boolean;
   soundEnabled: boolean;
   audioControls?: GameAudioControls;
+  showControls?: boolean;
+  onToggleControls?: () => void;
   onRoundComplete: (stars: number) => {
     newStickerIds: string[];
     newBadgeIds: string[];
@@ -42,6 +44,8 @@ export function FingerCountingScreen({
   voiceEnabled,
   soundEnabled,
   audioControls,
+  showControls,
+  onToggleControls,
   onRoundComplete,
   onGentleRetry,
   onGoHub,
@@ -321,7 +325,12 @@ export function FingerCountingScreen({
 
   return (
     <>
-      <GameLayoutShell bottomControls={bottomControls} audioControls={audioControls}>
+      <GameLayoutShell
+        bottomControls={bottomControls}
+        audioControls={audioControls}
+        showControls={showControls}
+        onToggleControls={onToggleControls}
+      >
         <section className="rounded-[28px] bg-[#FFFDF8] border-3 border-[#7DD3FC] shadow-[0_8px_0_#0284C722,0_14px_24px_rgba(74,48,24,0.08)] p-2 sm:p-4 flex flex-col gap-2 sm:gap-3">
           {/* Compact Top Play Header */}
           <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3 px-1">

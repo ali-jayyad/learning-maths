@@ -52,7 +52,7 @@ export function GameLayoutShell({
           />
           <footer
             data-testid="game-bottom-bar"
-            className="fixed bottom-16 right-3 sm:bottom-20 sm:right-6 z-40 w-[calc(100vw-24px)] max-w-md rounded-[24px] bg-[#FFFDF8] border-3 border-[#D8BE99] shadow-[0_12px_32px_rgba(74,48,24,0.22)] p-3 sm:p-4 flex flex-col gap-2.5 anim-pop-in"
+            className="fixed bottom-16 left-3 right-3 sm:left-auto sm:right-6 sm:w-full sm:max-w-md z-40 rounded-[24px] bg-[#FFFDF8] border-3 border-[#D8BE99] shadow-[0_12px_32px_rgba(74,48,24,0.22)] p-3 sm:p-4 flex flex-col gap-2.5 anim-pop-in"
           >
             <div className="flex items-center justify-between border-b border-[#F0E6D2] pb-1.5">
               <span className="font-display font-bold text-xs sm:text-sm text-[#785A3A] uppercase tracking-wider">

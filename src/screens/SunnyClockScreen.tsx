@@ -33,6 +33,8 @@ interface SunnyClockScreenProps {
   voiceEnabled: boolean;
   soundEnabled: boolean;
   audioControls?: GameAudioControls;
+  showControls?: boolean;
+  onToggleControls?: () => void;
   onChangeDifficulty: (diff: ActivityDifficulty) => void;
   onRoundComplete: (stars: number) => {
     newStickerIds: string[];
@@ -172,6 +174,8 @@ export function SunnyClockScreen({
   voiceEnabled,
   soundEnabled,
   audioControls,
+  showControls,
+  onToggleControls,
   onChangeDifficulty,
   onRoundComplete,
   onGentleRetry,
@@ -394,7 +398,12 @@ export function SunnyClockScreen({
 
   return (
     <>
-      <GameLayoutShell bottomControls={bottomControls} audioControls={audioControls}>
+      <GameLayoutShell
+        bottomControls={bottomControls}
+        audioControls={audioControls}
+        showControls={showControls}
+        onToggleControls={onToggleControls}
+      >
         <section className="rounded-[28px] bg-[#FFFDF8] border-3 border-[#FDBA74] shadow-[0_8px_0_#EA580C22,0_14px_24px_rgba(74,48,24,0.08)] p-3 sm:p-5 flex flex-col gap-3">
           {/* Compact Top Play Header */}
           <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">

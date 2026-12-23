@@ -35,6 +35,8 @@ interface MathQuizScreenProps {
   voiceEnabled: boolean;
   soundEnabled: boolean;
   audioControls?: GameAudioControls;
+  showControls?: boolean;
+  onToggleControls?: () => void;
   onChangeDifficulty: (diff: ActivityDifficulty) => void;
   onRoundComplete: (stars: number) => {
     newStickerIds: string[];
@@ -52,6 +54,8 @@ export function MathQuizScreen({
   voiceEnabled,
   soundEnabled,
   audioControls,
+  showControls,
+  onToggleControls,
   onChangeDifficulty,
   onRoundComplete,
   onGentleRetry,
@@ -274,7 +278,12 @@ export function MathQuizScreen({
 
   return (
     <>
-      <GameLayoutShell bottomControls={bottomControls} audioControls={audioControls}>
+      <GameLayoutShell
+        bottomControls={bottomControls}
+        audioControls={audioControls}
+        showControls={showControls}
+        onToggleControls={onToggleControls}
+      >
         <section
           className="rounded-[28px] bg-[#FFFDF8] border-3 p-3 sm:p-5 flex flex-col gap-3"
           style={{

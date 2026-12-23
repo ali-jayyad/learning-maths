@@ -57,7 +57,7 @@ export function PlayHeader({
     return (
       <header
         data-testid="compact-game-header"
-        className="w-full max-w-5xl mx-auto px-2.5 sm:px-6 pt-2 pb-1.5 flex items-center justify-between gap-2 shrink-0"
+        className="relative z-40 w-full max-w-5xl mx-auto px-2.5 sm:px-6 pt-2 pb-1.5 flex items-center justify-between gap-2 shrink-0"
       >
         <div className="flex items-center gap-2 shrink-0">
           {showBack && onBack && (
@@ -106,7 +106,7 @@ export function PlayHeader({
   }
 
   return (
-    <header className="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-2 flex items-center justify-between gap-2 sm:gap-3">
+    <header className="relative z-40 w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-2 flex items-center justify-between gap-2 sm:gap-3">
       {/* Left: Back or Brand */}
       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
         {showBack && onBack ? (
