@@ -40,6 +40,8 @@ interface NumberTraceScreenProps {
   voiceEnabled: boolean;
   soundEnabled: boolean;
   audioControls?: GameAudioControls;
+  showControls?: boolean;
+  onToggleControls?: () => void;
   onChangeDifficulty: (diff: ActivityDifficulty) => void;
   onRoundComplete: (stars: number) => {
     newStickerIds: string[];
@@ -338,7 +340,7 @@ export function NumberTraceScreen({
             setMode('quiz');
             startFreshSeries(difficulty);
           }}
-          className={`px-2 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+          className={`px-3 py-1.5 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
             mode === 'quiz' ? 'bg-[#DB2777] text-white' : 'text-[#9D174D]'
           }`}
         >
@@ -350,7 +352,7 @@ export function NumberTraceScreen({
             setMode('practice');
             resetCanvas();
           }}
-          className={`px-2 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+          className={`px-3 py-1.5 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
             mode === 'practice' ? 'bg-[#DB2777] text-white' : 'text-[#9D174D]'
           }`}
         >
@@ -363,7 +365,7 @@ export function NumberTraceScreen({
           <button
             type="button"
             onClick={() => startFreshSeries('easy')}
-            className={`px-2 sm:px-2.5 py-1 rounded-lg font-display font-bold text-xs cursor-pointer whitespace-nowrap ${
+            className={`px-3 py-1.5 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
               difficulty === 'easy'
                 ? 'bg-[#DB2777] text-white'
                 : 'text-[#9D174D]'
@@ -374,7 +376,7 @@ export function NumberTraceScreen({
           <button
             type="button"
             onClick={() => startFreshSeries('medium')}
-            className={`px-2 sm:px-2.5 py-1 rounded-lg font-display font-bold text-xs cursor-pointer whitespace-nowrap ${
+            className={`px-3 py-1.5 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
               difficulty === 'medium'
                 ? 'bg-[#DB2777] text-white'
                 : 'text-[#9D174D]'
@@ -384,48 +386,6 @@ export function NumberTraceScreen({
           </button>
         </div>
       )}
-
-      <button
-        type="button"
-        onClick={handleShowDemo}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
-      >
-        <Play className="w-3.5 h-3.5 fill-[#92400E]" />
-        <span>Show Me</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => {
-          setMood('hint');
-          setFeedback(traceDef.hint);
-          speakText(traceDef.hint, true);
-        }}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FCE7F3] text-[#9D174D] font-display font-bold text-xs sm:text-sm border-2 border-[#F9A8D4] cursor-pointer whitespace-nowrap"
-      >
-        <Lightbulb className="w-3.5 h-3.5" />
-        <span>Hint</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() =>
-          speakSequence([`Trace the number ${activeDigit}!`, traceDef.hint], true)
-        }
-        aria-label="Listen to instructions"
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
-      >
-        <Volume2 className="w-4 h-4" />
-      </button>
-
-      <button
-        type="button"
-        onClick={resetCanvas}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#FFFDF8] text-[#6B5038] font-display font-bold text-xs sm:text-sm border-2 border-[#E2D3BC] cursor-pointer whitespace-nowrap"
-      >
-        <Eraser className="w-3.5 h-3.5" />
-        <span>Clear</span>
-      </button>
     </>
   );
 

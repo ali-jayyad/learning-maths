@@ -4,6 +4,7 @@ import {
   Award,
   Bell,
   Music,
+  Sliders,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ interface PlayHeaderProps {
   musicEnabled: boolean;
   showBack?: boolean;
   compact?: boolean;
+  showControls?: boolean;
   onBack?: () => void;
   onHome: () => void;
   onOpenStickers: () => void;
@@ -27,6 +29,7 @@ interface PlayHeaderProps {
   onToggleVoice: () => void;
   onToggleSound: () => void;
   onToggleMusic: () => void;
+  onToggleControls?: () => void;
 }
 
 export function PlayHeader({
@@ -38,6 +41,7 @@ export function PlayHeader({
   musicEnabled,
   showBack = false,
   compact = false,
+  showControls = false,
   onBack,
   onHome,
   onOpenStickers,
@@ -45,6 +49,7 @@ export function PlayHeader({
   onToggleVoice,
   onToggleSound,
   onToggleMusic,
+  onToggleControls,
 }: PlayHeaderProps) {
   const profileAnimal = ANIMALS[activeProfile.avatar];
 
@@ -72,15 +77,29 @@ export function PlayHeader({
           {title}
         </h2>
 
-        <div
-          className="flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-2xl bg-[#FEF3C7] border-2 border-[#FCD34D] shadow-[0_3px_0_#F59E0B] shrink-0"
-          aria-label={`Stars earned: ${stars}`}
-          data-testid="star-count"
-        >
-          <StarIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-          <span className="font-display font-bold text-sm sm:text-lg text-[#92400E] tabular-nums leading-none">
-            {stars}
-          </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onToggleControls && (
+            <button
+              type="button"
+              onClick={onToggleControls}
+              aria-label={showControls ? 'Hide game controls' : 'Show game controls'}
+              title={showControls ? 'Hide Controls' : 'Show Controls'}
+              data-testid="game-controls-toggle"
+              className="toy-btn w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#FEF3C7] text-[#92400E] border-2 border-[#FCD34D] shadow-[0_2px_0_#F59E0B] flex items-center justify-center cursor-pointer"
+            >
+              <Sliders className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={2.5} />
+            </button>
+          )}
+          <div
+            className="flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-2xl bg-[#FEF3C7] border-2 border-[#FCD34D] shadow-[0_3px_0_#F59E0B] shrink-0"
+            aria-label={`Stars earned: ${stars}`}
+            data-testid="star-count"
+          >
+            <StarIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+            <span className="font-display font-bold text-sm sm:text-lg text-[#92400E] tabular-nums leading-none">
+              {stars}
+            </span>
+          </div>
         </div>
       </header>
     );

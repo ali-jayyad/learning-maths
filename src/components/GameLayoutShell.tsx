@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Bell, Music, Sliders, Volume2, VolumeX, X } from 'lucide-react';
+import React from 'react';
+import { Bell, Music, Volume2, VolumeX } from 'lucide-react';
 
 export interface GameAudioControls {
   voiceEnabled: boolean;
@@ -17,20 +17,24 @@ interface GameLayoutShellProps {
   bottomControls: React.ReactNode;
   /** Optional quick audio state & toggles mounted compactly in the floating controls popup */
   audioControls?: GameAudioControls;
+  /** Whether the floating controls popup card is visible */
+  showControls?: boolean;
+  /** Callback to toggle controls popup visibility */
+  onToggleControls?: () => void;
 }
 
 /**
  * Unified No-Scroll Game Frame:
  * - Main playable stage fills top & upper-middle area without vertical page scrolling.
- * - Bottom controls are hidden by default and toggle open via a floating round button in the bottom right corner.
+ * - Bottom controls are toggled open via the top header button next to the star count.
  */
 export function GameLayoutShell({
   children,
   bottomControls,
   audioControls,
+  showControls = false,
+  onToggleControls,
 }: GameLayoutShellProps) {
-  const [showControls, setShowControls] = useState(false);
-
   return (
     <main className="relative flex-1 min-h-0 w-full max-w-6xl mx-auto px-2 sm:px-6 pb-2 sm:pb-4 pt-1 flex flex-col justify-between gap-3 overflow-hidden">
       {/* Upper Main Playable Stage (Full Screen Expanded) */}
@@ -38,29 +42,11 @@ export function GameLayoutShell({
         {children}
       </div>
 
-      {/* Floating Round Toggle Button in Bottom Right Corner */}
-      <div className="fixed bottom-3 right-3 sm:bottom-4 sm:right-6 z-40">
-        <button
-          type="button"
-          onClick={() => setShowControls((prev) => !prev)}
-          aria-label={showControls ? 'Hide game controls' : 'Show game controls'}
-          title={showControls ? 'Hide Controls' : 'Show Controls'}
-          data-testid="game-controls-toggle"
-          className="toy-btn w-13 h-13 sm:w-15 sm:h-15 rounded-full bg-[#F59E0B] text-white border-3 border-white shadow-[0_6px_0_#B45309] flex items-center justify-center cursor-pointer transition-transform hover:scale-110 active:scale-95"
-        >
-          {showControls ? (
-            <X className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2.8} />
-          ) : (
-            <Sliders className="w-6 h-6 sm:w-7 sm:h-7" strokeWidth={2.8} />
-          )}
-        </button>
-      </div>
-
-      {/* Floating Card Popup Overlay for Controls (Fixed right alignment, never overflows left) */}
-      {showControls && (
+      {/* Floating Card Popup Overlay for Controls (Triggered from top header button) */}
+      {showControls && onToggleControls && (
         <>
           <div
-            onClick={() => setShowControls(false)}
+            onClick={onToggleControls}
             aria-hidden="true"
             className="fixed inset-0 z-35 bg-[#16324f]/25 backdrop-blur-[1px]"
           />
@@ -74,7 +60,7 @@ export function GameLayoutShell({
               </span>
               <button
                 type="button"
-                onClick={() => setShowControls(false)}
+                onClick={onToggleControls}
                 aria-label="Close controls card"
                 className="w-7 h-7 rounded-full bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] flex items-center justify-center text-xs font-bold cursor-pointer"
               >
