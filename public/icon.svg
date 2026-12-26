@@ -1,30 +1,144 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#FFF7ED"/>
-      <stop offset="100%" stop-color="#FED7AA"/>
+    <!-- Warm 3D studio backdrop -->
+    <radialGradient id="studioBg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#FFFBF2"/>
+      <stop offset="62%" stop-color="#FEEBD2"/>
+      <stop offset="100%" stop-color="#F7CCA0"/>
+    </radialGradient>
+    <linearGradient id="floorGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FBD5AE" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#E7AC74" stop-opacity="0.45"/>
     </linearGradient>
+
+    <!-- 3D Cylindrical Rainbow Tube Gradients -->
+    <linearGradient id="rbCoral" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFB9AC"/>
+      <stop offset="42%" stop-color="#F78F7E"/>
+      <stop offset="100%" stop-color="#D96B5A"/>
+    </linearGradient>
+    <linearGradient id="rbYellow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFF1B5"/>
+      <stop offset="45%" stop-color="#FBD773"/>
+      <stop offset="100%" stop-color="#DFAF3F"/>
+    </linearGradient>
+    <linearGradient id="rbMint" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#C6F7EA"/>
+      <stop offset="45%" stop-color="#87DEC8"/>
+      <stop offset="100%" stop-color="#58B39D"/>
+    </linearGradient>
+    <linearGradient id="rbLilac" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#DFCCF9"/>
+      <stop offset="45%" stop-color="#BA9BE8"/>
+      <stop offset="100%" stop-color="#8D6DC2"/>
+    </linearGradient>
+
+    <!-- 3D Clay Toy Block Gradients -->
+    <linearGradient id="blkCoralFace" x1="0%" y1="0%" x2="10%" y2="100%">
+      <stop offset="0%" stop-color="#FCAEA0"/>
+      <stop offset="50%" stop-color="#F29484"/>
+      <stop offset="100%" stop-color="#DC7463"/>
+    </linearGradient>
+    <linearGradient id="blkBlueFace" x1="0%" y1="0%" x2="10%" y2="100%">
+      <stop offset="0%" stop-color="#BBE3FA"/>
+      <stop offset="50%" stop-color="#94CEF0"/>
+      <stop offset="100%" stop-color="#6FB0D8"/>
+    </linearGradient>
+    <linearGradient id="blkSageFace" x1="0%" y1="0%" x2="10%" y2="100%">
+      <stop offset="0%" stop-color="#BED7B6"/>
+      <stop offset="50%" stop-color="#9BBF92"/>
+      <stop offset="100%" stop-color="#7BA072"/>
+    </linearGradient>
+
+    <!-- Soft drop shadow filter for 3D depth -->
+    <filter id="softShadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="7" flood-color="#9A5B2C" flood-opacity="0.28"/>
+    </filter>
+    <filter id="num3d" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="4" stdDeviation="2" flood-color="#5C3A21" flood-opacity="0.28"/>
+    </filter>
+    <filter id="cloud3d" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#A86D3D" flood-opacity="0.2"/>
+    </filter>
   </defs>
-  <!-- Soft warm cream-peach full-bleed backdrop -->
-  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
-  <!-- Pastel rainbow arcs -->
-  <path d="M98 292 A158 158 0 0 1 414 292" fill="none" stroke="#F89A8A" stroke-width="34" stroke-linecap="round"/>
-  <path d="M132 292 A124 124 0 0 1 380 292" fill="none" stroke="#FDE28A" stroke-width="34" stroke-linecap="round"/>
-  <path d="M166 292 A90 90 0 0 1 346 292" fill="none" stroke="#99E2D0" stroke-width="34" stroke-linecap="round"/>
-  <path d="M200 292 A56 56 0 0 1 312 292" fill="none" stroke="#C4A8F0" stroke-width="34" stroke-linecap="round"/>
-  <!-- Soft fluffy clouds -->
-  <g fill="#FFFFFF" opacity="0.92">
-    <ellipse cx="102" cy="432" rx="34" ry="16"/>
-    <circle cx="96" cy="422" r="14"/>
-    <ellipse cx="408" cy="436" rx="30" ry="14"/>
-    <circle cx="404" cy="428" r="12"/>
-    <ellipse cx="272" cy="456" rx="22" ry="10"/>
+
+  <!-- Rounded app icon canvas -->
+  <rect width="512" height="512" rx="108" fill="url(#studioBg)"/>
+  <rect y="330" width="512" height="182" rx="108" fill="url(#floorGlow)"/>
+
+  <!-- 3D Ground floor cast shadow under blocks -->
+  <ellipse cx="256" cy="402" rx="205" ry="22" fill="#8D552A" opacity="0.24"/>
+
+  <!-- 3D Rainbow Arch (with depth rim + specular sheen) -->
+  <g filter="url(#softShadow)">
+    <path d="M96 300 A160 160 0 0 1 416 300" fill="none" stroke="url(#rbCoral)" stroke-width="34" stroke-linecap="round"/>
+    <path d="M104 282 A152 152 0 0 1 408 282" fill="none" stroke="#FFD6CE" stroke-width="6" stroke-linecap="round" opacity="0.65"/>
+
+    <path d="M130 300 A126 126 0 0 1 382 300" fill="none" stroke="url(#rbYellow)" stroke-width="34" stroke-linecap="round"/>
+    <path d="M138 284 A118 118 0 0 1 374 284" fill="none" stroke="#FFF9D6" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
+
+    <path d="M164 300 A92 92 0 0 1 348 300" fill="none" stroke="url(#rbMint)" stroke-width="34" stroke-linecap="round"/>
+    <path d="M172 286 A84 84 0 0 1 340 286" fill="none" stroke="#E0FFF6" stroke-width="5" stroke-linecap="round" opacity="0.6"/>
+
+    <path d="M198 300 A58 58 0 0 1 314 300" fill="none" stroke="url(#rbLilac)" stroke-width="34" stroke-linecap="round"/>
+    <path d="M206 288 A50 50 0 0 1 306 288" fill="none" stroke="#F0E6FF" stroke-width="4" stroke-linecap="round" opacity="0.6"/>
   </g>
-  <!-- Three rounded pastel 1 2 3 toy blocks -->
-  <rect x="64" y="266" width="126" height="128" rx="24" fill="#F6A294" stroke="#E88878" stroke-width="4"/>
-  <rect x="193" y="266" width="126" height="128" rx="24" fill="#9FD4F2" stroke="#82BFE3" stroke-width="4"/>
-  <rect x="322" y="266" width="126" height="128" rx="24" fill="#A3C29B" stroke="#88AA80" stroke-width="4"/>
-  <text x="127" y="356" font-family="Fredoka, Nunito, Arial Rounded MT Bold, sans-serif" font-size="84" font-weight="800" fill="#FFFFFF" text-anchor="middle">1</text>
-  <text x="256" y="356" font-family="Fredoka, Nunito, Arial Rounded MT Bold, sans-serif" font-size="84" font-weight="800" fill="#FFFFFF" text-anchor="middle">2</text>
-  <text x="385" y="356" font-family="Fredoka, Nunito, Arial Rounded MT Bold, sans-serif" font-size="84" font-weight="800" fill="#FFFFFF" text-anchor="middle">3</text>
+
+  <!-- Floating 3D Cloud top-right -->
+  <g filter="url(#cloud3d)" transform="translate(332, 102)">
+    <rect x="0" y="22" width="112" height="44" rx="22" fill="#FFFFFF"/>
+    <circle cx="34" cy="24" r="24" fill="#FFFFFF"/>
+    <circle cx="68" cy="18" r="28" fill="#FFFDF9"/>
+    <ellipse cx="56" cy="54" rx="46" ry="10" fill="#E8DFD5" opacity="0.45"/>
+  </g>
+
+  <!-- Three 3D Beveled Clay Blocks (1, 2, 3) -->
+  <!-- Block 1 (Coral) -->
+  <g filter="url(#softShadow)">
+    <!-- Side depth shadow bevel -->
+    <rect x="64" y="258" width="128" height="140" rx="26" fill="#C9604F"/>
+    <!-- Top highlight bevel -->
+    <rect x="66" y="258" width="124" height="132" rx="24" fill="url(#blkCoralFace)"/>
+    <!-- Top inner gloss edge -->
+    <rect x="74" y="264" width="108" height="10" rx="5" fill="#FFD1C9" opacity="0.55"/>
+    <!-- Recessed inner face highlight -->
+    <rect x="72" y="268" width="112" height="114" rx="20" fill="none" stroke="#FFD9D2" stroke-width="2" opacity="0.45"/>
+  </g>
+
+  <!-- Block 2 (Sky Blue) -->
+  <g filter="url(#softShadow)">
+    <rect x="192" y="258" width="128" height="140" rx="26" fill="#5D9BC4"/>
+    <rect x="194" y="258" width="124" height="132" rx="24" fill="url(#blkBlueFace)"/>
+    <rect x="202" y="264" width="108" height="10" rx="5" fill="#E1F4FF" opacity="0.65"/>
+    <rect x="200" y="268" width="112" height="114" rx="20" fill="none" stroke="#E8F7FF" stroke-width="2" opacity="0.45"/>
+  </g>
+
+  <!-- Block 3 (Sage Green) -->
+  <g filter="url(#softShadow)">
+    <rect x="320" y="258" width="128" height="140" rx="26" fill="#6B8E62"/>
+    <rect x="322" y="258" width="124" height="132" rx="24" fill="url(#blkSageFace)"/>
+    <rect x="330" y="264" width="108" height="10" rx="5" fill="#DDF0D7" opacity="0.6"/>
+    <rect x="328" y="268" width="112" height="114" rx="20" fill="none" stroke="#E6F5E1" stroke-width="2" opacity="0.45"/>
+  </g>
+
+  <!-- Raised 3D Embossed Numbers -->
+  <g filter="url(#num3d)" font-family="Fredoka, Nunito, Arial Rounded MT Bold, sans-serif" font-size="86" font-weight="800" fill="#FFFFFF" text-anchor="middle">
+    <text x="128" y="354">1</text>
+    <text x="256" y="354">2</text>
+    <text x="384" y="354">3</text>
+  </g>
+
+  <!-- Foreground 3D Fluffy Clouds -->
+  <g filter="url(#cloud3d)" transform="translate(46, 356)">
+    <rect x="0" y="16" width="84" height="32" rx="16" fill="#FFFFFF"/>
+    <circle cx="28" cy="18" r="18" fill="#FFFFFF"/>
+    <circle cx="52" cy="14" r="20" fill="#FFFDF9"/>
+    <ellipse cx="42" cy="40" rx="34" ry="7" fill="#E8DFD5" opacity="0.45"/>
+  </g>
+  <g filter="url(#cloud3d)" transform="translate(382, 360)">
+    <rect x="0" y="14" width="76" height="30" rx="15" fill="#FFFFFF"/>
+    <circle cx="24" cy="16" r="16" fill="#FFFFFF"/>
+    <circle cx="48" cy="12" r="18" fill="#FFFDF9"/>
+    <ellipse cx="38" cy="36" rx="30" ry="6" fill="#E8DFD5" opacity="0.45"/>
+  </g>
 </svg>

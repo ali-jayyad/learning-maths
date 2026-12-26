@@ -274,7 +274,6 @@ export function SunnyClockScreen({
   const [completed, setCompleted] = useState(0);
   const [status, setStatus] = useState<'playing' | 'success' | 'retry'>('playing');
   const [mood, setMood] = useState<CompanionMood>('idle');
-  const [feedback, setFeedback] = useState('');
   const [wrongLabel, setWrongLabel] = useState<string | null>(null);
   const [showFinale, setShowFinale] = useState(false);
   const [earnedStickers, setEarnedStickers] = useState<string[]>([]);
@@ -404,7 +403,6 @@ export function SunnyClockScreen({
     setRound(generateClockRound(nextDiff));
     setStatus('playing');
     setMood('idle');
-    setFeedback('');
     setWrongLabel(null);
   };
 
@@ -418,7 +416,6 @@ export function SunnyClockScreen({
     setRound(generateClockRound(difficulty, `${round.hour}:${round.minute}`));
     setStatus('playing');
     setMood('idle');
-    setFeedback('');
     setWrongLabel(null);
   };
 
@@ -428,7 +425,6 @@ export function SunnyClockScreen({
     const m = mode === 'quiz' ? round.minute : exploreMinute;
     const hintText = mode === 'quiz' ? round.hint : buildClockHint(h, m);
     setMood('hint');
-    setFeedback(hintText);
     const anim = beginHintAnimationWindow(m, hintText);
     speakText(hintText, true, {
       onProgress: anim.onAudioProgress,
@@ -454,14 +450,10 @@ export function SunnyClockScreen({
       if (out.newBadgeIds.length) {
         setEarnedBadges((p) => Array.from(new Set([...p, ...out.newBadgeIds])));
       }
-      const levelNote = out.leveledUp
-        ? ' Level Up! Now learning half past too!'
-        : '';
-      const spoke = speakFeedback('praise', voiceEnabled, {
+      speakFeedback('praise', voiceEnabled, {
         alsoLevelUp: out.leveledUp,
         thenClipId: isLast ? 'milestone_trophy' : undefined,
       });
-      setFeedback(`${spoke} It is ${choice.spoken}!${levelNote}`);
       if (out.leveledUp) {
         setDifficulty(out.newDifficulty);
       }
@@ -474,7 +466,6 @@ export function SunnyClockScreen({
       setStatus('retry');
       setMood('encourage');
       setWrongLabel(choice.label);
-      setFeedback(round.hint);
       if (!voiceEnabled) {
         beginHintAnimationWindow(round.minute, round.hint);
         return;
@@ -516,7 +507,6 @@ export function SunnyClockScreen({
     setExploreHour(nextH);
     setExploreMinute(nextM);
     setMood('happy');
-    setFeedback('');
     speakText(`It is ${formatClockSpeech(nextH, nextM)}!`, true);
   };
 
@@ -539,7 +529,6 @@ export function SunnyClockScreen({
           type="button"
           onClick={() => {
             clearHintAnimation();
-            setFeedback('');
             setMode('explore');
           }}
           className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
@@ -670,47 +659,44 @@ export function SunnyClockScreen({
 
             {/* Right side: Quiz choices or Explore controls */}
             {mode === 'quiz' ? (
-              <div className="flex flex-col items-center gap-2.5 w-full max-w-[320px]">
+              <div className="flex flex-col items-center gap-3 w-full max-w-[320px]">
                 <div className="grid grid-cols-1 gap-2 sm:gap-3 w-full">
-                  {round.choices.map((choice) => {
-                    const isWinner =
-                      status === 'success' &&
-                      choice.hour === round.hour &&
-                      choice.minute === round.minute;
-                    const isWrong = wrongLabel === choice.label;
-                    return (
-                      <button
-                        key={choice.label}
-                        type="button"
-                        onClick={() => handlePickChoice(choice)}
-                        data-testid={`clock-choice-${choice.label}`}
-                        className={`toy-btn w-full py-2.5 sm:py-3.5 px-4 rounded-2xl sm:rounded-3xl border-3 sm:border-4 flex items-center justify-between cursor-pointer ${
-                          isWinner
-                            ? 'bg-[#22C55E] text-white border-white shadow-[0_6px_0_#15803D] scale-[1.02]'
-                            : isWrong
-                              ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
-                              : 'bg-[#FFF7ED] text-[#3A2514] border-[#FB923C] shadow-[0_5px_0_#EA580C55]'
-                        }`}
-                      >
-                        <span className="font-display font-bold text-2xl sm:text-3xl tabular-nums">
-                          {choice.label}
-                        </span>
-                        <span className="font-display font-semibold text-sm sm:text-base opacity-85">
-                          {choice.spoken}
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {round.choices
+                    .filter(
+                      (choice) =>
+                        status !== 'success' ||
+                        (choice.hour === round.hour && choice.minute === round.minute)
+                    )
+                    .map((choice) => {
+                      const isWinner =
+                        status === 'success' &&
+                        choice.hour === round.hour &&
+                        choice.minute === round.minute;
+                      const isWrong = wrongLabel === choice.label;
+                      return (
+                        <button
+                          key={choice.label}
+                          type="button"
+                          onClick={() => handlePickChoice(choice)}
+                          data-testid={`clock-choice-${choice.label}`}
+                          className={`toy-btn w-full py-2.5 sm:py-3.5 px-4 rounded-2xl sm:rounded-3xl border-3 sm:border-4 flex items-center justify-between cursor-pointer ${
+                            isWinner
+                              ? 'bg-[#22C55E] text-white border-white shadow-[0_6px_0_#15803D] scale-[1.02] anim-pop-in'
+                              : isWrong
+                                ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
+                                : 'bg-[#FFF7ED] text-[#3A2514] border-[#FB923C] shadow-[0_5px_0_#EA580C55]'
+                          }`}
+                        >
+                          <span className="font-display font-bold text-2xl sm:text-3xl tabular-nums">
+                            {choice.label}
+                          </span>
+                          <span className="font-display font-semibold text-sm sm:text-base opacity-85">
+                            {choice.spoken}
+                          </span>
+                        </button>
+                      );
+                    })}
                 </div>
-
-                {status !== 'success' && feedback && (
-                  <div
-                    data-testid="clock-feedback-banner"
-                    className="w-full rounded-2xl px-4 py-2 font-display font-bold text-sm sm:text-base border-2 text-center anim-pop-in bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]"
-                  >
-                    {feedback}
-                  </div>
-                )}
 
                 {status === 'success' && completed < ROUND_LENGTH && (
                   <AnimatedNextButton
@@ -769,15 +755,6 @@ export function SunnyClockScreen({
                 >
                   + Half Hour (30 Min)
                 </button>
-
-                {feedback && (
-                  <div
-                    data-testid="clock-feedback-banner"
-                    className="w-full rounded-2xl px-4 py-2 font-display font-bold text-sm sm:text-base border-2 text-center anim-pop-in bg-[#FEF3C7] border-[#FBBF24] text-[#78350F]"
-                  >
-                    {feedback}
-                  </div>
-                )}
 
                 <button
                   type="button"
