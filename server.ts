@@ -6,7 +6,7 @@ import crypto from 'crypto';
 import { execFile } from 'child_process';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
-import { findPresavedVoiceClip, VOICE_CLIPS } from './src/game/voiceClips.ts';
+import { buildMissingVoicesMarkdown, findPresavedVoiceClip, VOICE_CLIPS } from './src/game/voiceClips.ts';
 import {
   buildVoiceSyncSummary,
   computeNextQuotaCheckDelayMs,
@@ -70,6 +70,10 @@ function writeStaticVoiceManifest(): void {
         null,
         2
       ) + '\n'
+    );
+    fs.writeFileSync(
+      path.resolve(__dirname, 'MISSING_VOICES.md'),
+      buildMissingVoicesMarkdown(new Set(savedIds))
     );
   } catch {
     // Ignore read-only static host

@@ -3,8 +3,8 @@
 Record or generate `.mp3` files for any phrases below and place them inside `public/audio/voices/` using the exact filename listed.
 
 - **Total Voice Clips in Catalog**: 346
-- **Currently Saved on Disk**: 65
-- **Remaining Missing Clips**: 281
+- **Currently Saved on Disk**: 92
+- **Remaining Missing Clips**: 254
 
 ## Quick Tips
 - Format: MP3 (`public/audio/voices/<filename>`)
@@ -15,21 +15,20 @@ Record or generate `.mp3` files for any phrases below and place them inside `pub
 
 | Category | Missing Clips |
 | :--- | ---: |
-| UI & Sticker Book | 28 |
+| UI & Sticker Book | 27 |
 | Basket Count | 60 |
 | Finger Fun | 25 |
 | More or Fewer | 2 |
 | Patterns | 7 |
 | Shape Match | 32 |
 | Number Order | 21 |
-| Number Trace | 20 |
-| Sunny Clock | 86 |
+| Number Trace | 7 |
+| Sunny Clock | 73 |
 
-## UI & Sticker Book (28)
+## UI & Sticker Book (27)
 
 | Filename | Voice Style | Exact Line to Record |
 | :--- | :--- | :--- |
-| `ui_next_reminder.mp3` | sunny | Tap Next to keep playing! |
 | `sticker_st_apple.mp3` | sunny | Rosy Apple |
 | `sticker_st_sun.mp3` | sunny | Sunny Smile |
 | `sticker_st_carrot.mp3` | sunny | Crunchy Carrot |
@@ -235,46 +234,28 @@ Record or generate `.mp3` files for any phrases below and place them inside `pub
 | `order_hint_9.mp3` | sunny | Next smallest number is 9! |
 | `order_hint_10.mp3` | sunny | Next smallest number is 10! |
 
-## Number Trace (20)
+## Number Trace (7)
 
 | Filename | Voice Style | Exact Line to Record |
 | :--- | :--- | :--- |
-| `trace_prompt_1.mp3` | sunny | Trace the number 1! |
-| `trace_prompt_2.mp3` | sunny | Trace the number 2! |
-| `trace_prompt_3.mp3` | sunny | Trace the number 3! |
-| `trace_prompt_4.mp3` | sunny | Trace the number 4! |
-| `trace_prompt_5.mp3` | sunny | Trace the number 5! |
-| `trace_prompt_6.mp3` | sunny | Trace the number 6! |
-| `trace_prompt_7.mp3` | sunny | Trace the number 7! |
-| `trace_prompt_8.mp3` | sunny | Trace the number 8! |
-| `trace_prompt_9.mp3` | sunny | Trace the number 9! |
-| `trace_prompt_10.mp3` | sunny | Trace the number 10! |
 | `trace_hint_1.mp3` | sunny | Start at the top star and draw one straight line down! |
 | `trace_hint_2.mp3` | sunny | Curve around like a bunny ear, slide down, then go right! |
 | `trace_hint_3.mp3` | sunny | Make a round bump on top, then a round bump on the bottom! |
 | `trace_hint_4.mp3` | sunny | Down and across to make a seat, then one tall line straight down! |
 | `trace_hint_5.mp3` | sunny | Go left across the top, drop down, then make a big round belly! |
-| `trace_hint_6.mp3` | sunny | Slide down and curve into a cozy round loop at the bottom! |
 | `trace_hint_7.mp3` | sunny | Draw a roof straight across, then slide diagonally down! |
-| `trace_hint_8.mp3` | sunny | Make a wiggly S down, then loop right back up to the top star! |
-| `trace_hint_9.mp3` | sunny | Draw a round circle on top, then a straight tail right down! |
 | `trace_hint_10.mp3` | sunny | First draw a tall 1, then trace a big happy oval 0 next to it! |
 
-## Sunny Clock (86)
+## Sunny Clock (73)
 
 | Filename | Voice Style | Exact Line to Record |
 | :--- | :--- | :--- |
-| `prompt_clock.mp3` | sunny | What time does the Sunny Clock show? |
 | `clock_time_1_00.mp3` | sunny | It is 1 o'clock! |
 | `clock_time_1_15.mp3` | sunny | It is quarter past 1! |
 | `clock_time_1_30.mp3` | sunny | It is half past 1! |
 | `clock_time_1_45.mp3` | sunny | It is quarter to 2! |
-| `clock_time_2_00.mp3` | sunny | It is 2 o'clock! |
-| `clock_time_2_15.mp3` | sunny | It is quarter past 2! |
 | `clock_time_2_30.mp3` | sunny | It is half past 2! |
 | `clock_time_2_45.mp3` | sunny | It is quarter to 3! |
-| `clock_time_3_00.mp3` | sunny | It is 3 o'clock! |
-| `clock_time_3_15.mp3` | sunny | It is quarter past 3! |
 | `clock_time_3_30.mp3` | sunny | It is half past 3! |
 | `clock_time_3_45.mp3` | sunny | It is quarter to 4! |
 | `clock_time_4_00.mp3` | sunny | It is 4 o'clock! |
@@ -313,23 +294,17 @@ Record or generate `.mp3` files for any phrases below and place them inside `pub
 | `clock_time_12_15.mp3` | sunny | It is quarter past 12! |
 | `clock_time_12_30.mp3` | sunny | It is half past 12! |
 | `clock_time_12_45.mp3` | sunny | It is quarter to 1! |
-| `clock_hint_2_00.mp3` | sunny | The long minute hand points up to 12, and the short hour hand points to 2. That means 2 o'clock! |
 | `clock_hint_2_15.mp3` | sunny | Look at the short hour hand near 2 and the long minute hand at 3. That is quarter past 2! |
 | `clock_hint_2_30.mp3` | sunny | The long hand points straight down to 6, and the short hand is past 2. That means half past 2! |
 | `clock_hint_2_45.mp3` | sunny | Look at the short hour hand near 2 and the long minute hand at 9. That is quarter to 3! |
-| `clock_hint_3_00.mp3` | sunny | The long minute hand points up to 12, and the short hour hand points to 3. That means 3 o'clock! |
-| `clock_hint_3_15.mp3` | sunny | Look at the short hour hand near 3 and the long minute hand at 3. That is quarter past 3! |
 | `clock_hint_3_30.mp3` | sunny | The long hand points straight down to 6, and the short hand is past 3. That means half past 3! |
 | `clock_hint_3_45.mp3` | sunny | Look at the short hour hand near 3 and the long minute hand at 9. That is quarter to 4! |
-| `clock_hint_4_00.mp3` | sunny | The long minute hand points up to 12, and the short hour hand points to 4. That means 4 o'clock! |
 | `clock_hint_4_15.mp3` | sunny | Look at the short hour hand near 4 and the long minute hand at 3. That is quarter past 4! |
 | `clock_hint_4_30.mp3` | sunny | The long hand points straight down to 6, and the short hand is past 4. That means half past 4! |
 | `clock_hint_4_45.mp3` | sunny | Look at the short hour hand near 4 and the long minute hand at 9. That is quarter to 5! |
-| `clock_hint_5_00.mp3` | sunny | The long minute hand points up to 12, and the short hour hand points to 5. That means 5 o'clock! |
 | `clock_hint_5_15.mp3` | sunny | Look at the short hour hand near 5 and the long minute hand at 3. That is quarter past 5! |
 | `clock_hint_5_30.mp3` | sunny | The long hand points straight down to 6, and the short hand is past 5. That means half past 5! |
 | `clock_hint_5_45.mp3` | sunny | Look at the short hour hand near 5 and the long minute hand at 9. That is quarter to 6! |
-| `clock_hint_6_00.mp3` | sunny | The long minute hand points up to 12, and the short hour hand points to 6. That means 6 o'clock! |
 | `clock_hint_6_15.mp3` | sunny | Look at the short hour hand near 6 and the long minute hand at 3. That is quarter past 6! |
 | `clock_hint_6_30.mp3` | sunny | The long hand points straight down to 6, and the short hand is past 6. That means half past 6! |
 | `clock_hint_6_45.mp3` | sunny | Look at the short hour hand near 6 and the long minute hand at 9. That is quarter to 7! |
@@ -341,11 +316,9 @@ Record or generate `.mp3` files for any phrases below and place them inside `pub
 | `clock_hint_8_15.mp3` | sunny | Look at the short hour hand near 8 and the long minute hand at 3. That is quarter past 8! |
 | `clock_hint_8_30.mp3` | sunny | The long hand points straight down to 6, and the short hand is past 8. That means half past 8! |
 | `clock_hint_8_45.mp3` | sunny | Look at the short hour hand near 8 and the long minute hand at 9. That is quarter to 9! |
-| `clock_hint_9_00.mp3` | sunny | The long minute hand points up to 12, and the short hour hand points to 9. That means 9 o'clock! |
 | `clock_hint_9_15.mp3` | sunny | Look at the short hour hand near 9 and the long minute hand at 3. That is quarter past 9! |
 | `clock_hint_9_30.mp3` | sunny | The long hand points straight down to 6, and the short hand is past 9. That means half past 9! |
 | `clock_hint_9_45.mp3` | sunny | Look at the short hour hand near 9 and the long minute hand at 9. That is quarter to 10! |
-| `clock_hint_11_45.mp3` | sunny | Look at the short hour hand near 11 and the long minute hand at 9. That is quarter to 12! |
 | `clock_hint_12_00.mp3` | sunny | The long minute hand points up to 12, and the short hour hand points to 12. That means 12 o'clock! |
 | `clock_hint_12_15.mp3` | sunny | Look at the short hour hand near 12 and the long minute hand at 3. That is quarter past 12! |
 | `clock_hint_12_30.mp3` | sunny | The long hand points straight down to 6, and the short hand is past 12. That means half past 12! |

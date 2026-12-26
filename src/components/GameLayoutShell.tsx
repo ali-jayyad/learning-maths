@@ -37,9 +37,9 @@ export function GameLayoutShell({
 }: GameLayoutShellProps) {
   return (
     <main className="relative flex-1 min-h-0 w-full max-w-6xl mx-auto px-2 sm:px-6 pb-2 sm:pb-4 pt-1 flex flex-col justify-between gap-3 overflow-hidden">
-      {/* Upper Main Playable Stage (Full Screen Expanded) */}
-      <div className="flex-1 min-h-0 flex flex-col justify-center overflow-y-auto sm:overflow-visible">
-        {children}
+      {/* Upper Main Playable Stage (Full Screen Expanded, safe top scroll when compact) */}
+      <div className="flex-1 min-h-0 flex flex-col overflow-y-auto sm:overflow-visible">
+        <div className="my-auto w-full">{children}</div>
       </div>
 
       {/* Floating Card Popup Overlay for Controls (Triggered from top header button) */}

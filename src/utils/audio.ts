@@ -508,29 +508,36 @@ if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
 function speakWithWebSpeechFallback(
   text: string,
   seq: number,
-  options?: { rate?: number; pitch?: number }
-): Promise<void> {
+  options?: {
+    rate?: number;
+    pitch?: number;
+    onProgress?: (fraction: number) => void;
+  }
+): Promise<'played' | 'failed'> {
   return new Promise((resolve) => {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       setMusicDucked(false);
-      resolve();
+      resolve('failed');
       return;
     }
     if (seq !== speakSeq) {
-      resolve();
+      resolve('played');
       return;
     }
     let settled = false;
     let safetyTimer: number | null = null;
-    const finish = () => {
+    const finish = (outcome: 'played' | 'failed' = 'played') => {
       if (settled) return;
       settled = true;
       if (safetyTimer !== null) {
         window.clearTimeout(safetyTimer);
         safetyTimer = null;
       }
-      if (seq === speakSeq) setMusicDucked(false);
-      resolve();
+      if (seq === speakSeq) {
+        options?.onProgress?.(1);
+        setMusicDucked(false);
+      }
+      resolve(outcome);
     };
     try {
       window.speechSynthesis.cancel();
@@ -542,17 +549,24 @@ function speakWithWebSpeechFallback(
       utterance.pitch = options?.pitch ?? 1.03;
       utterance.volume = 0.98;
       utterance.onstart = () => {
-        if (seq === speakSeq) setMusicDucked(true);
+        if (seq === speakSeq) {
+          setMusicDucked(true);
+        }
       };
-      utterance.onend = finish;
-      utterance.onerror = finish;
+      utterance.onboundary = (ev) => {
+        if (seq === speakSeq && text.length > 0 && typeof ev.charIndex === 'number' && ev.charIndex > 0) {
+          options?.onProgress?.(Math.min(0.95, Math.max(0.03, ev.charIndex / text.length)));
+        }
+      };
+      utterance.onend = () => finish('played');
+      utterance.onerror = () => finish('failed');
       // Guard against browser SpeechSynthesis engines that drop onend/onerror silently
       const maxDurationMs = Math.max(2500, Math.min(12000, text.length * 95));
-      safetyTimer = window.setTimeout(finish, maxDurationMs);
+      safetyTimer = window.setTimeout(() => finish('played'), maxDurationMs);
       setMusicDucked(true);
       window.speechSynthesis.speak(utterance);
     } catch {
-      finish();
+      finish('failed');
     }
   });
 }
@@ -649,7 +663,8 @@ async function fetchTtsAudioUrl(
 function playAudioUrl(
   url: string,
   seq: number,
-  rate?: number
+  rate?: number,
+  onProgress?: (fraction: number) => void
 ): Promise<'played' | 'blocked' | 'failed'> {
   return new Promise((resolve) => {
     if (typeof window === 'undefined' || seq !== speakSeq) {
@@ -662,7 +677,16 @@ function playAudioUrl(
     }
     const audio = activeAudioEl;
 
+    let progressTicker: number | null = null;
+    const stopTicker = () => {
+      if (progressTicker !== null) {
+        window.clearInterval(progressTicker);
+        progressTicker = null;
+      }
+    };
+
     const cleanup = () => {
+      stopTicker();
       audio.onended = null;
       audio.onerror = null;
       audio.ontimeupdate = null;
@@ -674,11 +698,17 @@ function playAudioUrl(
     audio.volume = 1.0;
     audio.playbackRate = rate ? Math.max(0.84, Math.min(1.16, rate)) : 1.0;
 
-    audio.ontimeupdate = () => {
-      if (seq === speakSeq && seq === activeStorySeq && Number.isFinite(audio.duration) && audio.duration > 0) {
-        emitStoryProgress(audio.currentTime / audio.duration);
+    const emitAudioProgress = () => {
+      if (seq === speakSeq && Number.isFinite(audio.duration) && audio.duration > 0) {
+        const frac = audio.currentTime / audio.duration;
+        if (seq === activeStorySeq) {
+          emitStoryProgress(frac);
+        }
+        onProgress?.(Math.max(0, Math.min(1, frac)));
       }
     };
+
+    audio.ontimeupdate = emitAudioProgress;
     audio.onended = () => {
       cleanup();
       if (seq === speakSeq) {
@@ -686,6 +716,7 @@ function playAudioUrl(
           emitStoryProgress(1);
           activeStorySeq = null;
         }
+        onProgress?.(1);
         setMusicDucked(false);
       }
       resolve('played');
@@ -699,12 +730,28 @@ function playAudioUrl(
     setMusicDucked(true);
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.then === 'function') {
-      playPromise.catch((err: unknown) => {
-        cleanup();
-        if (seq === speakSeq) setMusicDucked(false);
-        const name = err instanceof Error ? err.name : '';
-        resolve(name === 'NotAllowedError' ? 'blocked' : 'failed');
-      });
+      playPromise
+        .then(() => {
+          if (seq === speakSeq) {
+            onProgress?.(0.01);
+            if (onProgress) {
+              stopTicker();
+              progressTicker = window.setInterval(() => {
+                if (seq !== speakSeq || audio.paused || audio.ended) {
+                  stopTicker();
+                  return;
+                }
+                emitAudioProgress();
+              }, 60);
+            }
+          }
+        })
+        .catch((err: unknown) => {
+          cleanup();
+          if (seq === speakSeq) setMusicDucked(false);
+          const name = err instanceof Error ? err.name : '';
+          resolve(name === 'NotAllowedError' ? 'blocked' : 'failed');
+        });
     } else {
       resolve('played');
     }
@@ -714,9 +761,14 @@ function playAudioUrl(
 async function speakSingleItem(
   item: string | { clipId: string; fallbackText?: string },
   seq: number,
-  options?: { rate?: number; pitch?: number; voiceStyle?: VoiceStyle }
-): Promise<void> {
-  if (seq !== speakSeq) return;
+  options?: {
+    rate?: number;
+    pitch?: number;
+    voiceStyle?: VoiceStyle;
+    onProgress?: (fraction: number) => void;
+  }
+): Promise<'played' | 'blocked' | 'failed'> {
+  if (seq !== speakSeq) return 'played';
   const style = options?.voiceStyle ?? currentVoiceStyle;
 
   let text = '';
@@ -725,7 +777,7 @@ async function speakSingleItem(
 
   if (typeof item === 'string') {
     text = item.replace(/\s+/g, ' ').trim();
-    if (!text) return;
+    if (!text) return 'played';
     const exactClip = findPresavedVoiceClip(text, style, false);
     if (exactClip && savedVoiceIds.has(exactClip.id)) {
       exactStaticUrl = resolveAppUrl(exactClip.file);
@@ -749,24 +801,24 @@ async function speakSingleItem(
 
   // 1. Instant pre-saved & preloaded MP3 matching the active voice style
   if (exactStaticUrl) {
-    const res = await playAudioUrl(exactStaticUrl, seq, options?.rate);
-    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
+    const res = await playAudioUrl(exactStaticUrl, seq, options?.rate, options?.onProgress);
+    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return res;
   }
 
   // 2. Bundled preloaded friendly voice clip (plays immediately offline with zero quota wait)
   if (fallbackStaticUrl) {
-    const res = await playAudioUrl(fallbackStaticUrl, seq, options?.rate);
-    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
+    const res = await playAudioUrl(fallbackStaticUrl, seq, options?.rate, options?.onProgress);
+    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return res;
   }
 
-  if (!text || seq !== speakSeq) return;
+  if (!text || seq !== speakSeq) return 'played';
 
   // 3. Client memory blob cache for dynamic phrases
   const key = `v2::${style}::${text.toLowerCase()}`;
   const cachedUrl = getCacheUrl(key);
   if (cachedUrl) {
-    const res = await playAudioUrl(cachedUrl, seq, options?.rate);
-    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
+    const res = await playAudioUrl(cachedUrl, seq, options?.rate, options?.onProgress);
+    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return res;
   }
 
   // 4. Live /api/tts (server disk cache + Gemini 3.8 Flash TTS for dynamic phrases)
@@ -776,14 +828,14 @@ async function speakSingleItem(
   if (activeAbort === controller) {
     activeAbort = null;
   }
-  if (seq !== speakSeq) return;
+  if (seq !== speakSeq) return 'played';
   if (url) {
-    const res = await playAudioUrl(url, seq, options?.rate);
-    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return;
+    const res = await playAudioUrl(url, seq, options?.rate, options?.onProgress);
+    if (res === 'played' || res === 'blocked' || seq !== speakSeq) return res;
   }
 
   // 5. Tuned browser SpeechSynthesis fallback (natural pitch 1.03)
-  await speakWithWebSpeechFallback(text, seq, options);
+  return await speakWithWebSpeechFallback(text, seq, options);
 }
 
 export function speakText(
@@ -794,6 +846,8 @@ export function speakText(
     pitch?: number;
     interrupt?: boolean;
     voiceStyle?: VoiceStyle;
+    onProgress?: (fraction: number) => void;
+    onDone?: (outcome: 'played' | 'blocked' | 'failed') => void;
   }
 ) {
   if (!enabled || typeof window === 'undefined') return;
@@ -801,7 +855,9 @@ export function speakText(
     stopSpeaking();
   }
   const seq = speakSeq;
-  void speakSingleItem(text, seq, options);
+  void speakSingleItem(text, seq, options).then((outcome) => {
+    if (seq === speakSeq) options?.onDone?.(outcome);
+  });
 }
 
 /** Speak a sequence of pre-saved clips and/or text phrases seamlessly back-to-back. */
@@ -811,6 +867,9 @@ export function speakSequence(
   options?: {
     interrupt?: boolean;
     voiceStyle?: VoiceStyle;
+    onItemStart?: (index: number) => void;
+    onItemProgress?: (index: number, fraction: number) => void;
+    onDone?: (outcome: 'played' | 'blocked' | 'failed') => void;
   }
 ) {
   if (!enabled || typeof window === 'undefined' || items.length === 0) return;
@@ -819,10 +878,17 @@ export function speakSequence(
   }
   const seq = speakSeq;
   void (async () => {
-    for (const item of items) {
+    let lastOutcome: 'played' | 'blocked' | 'failed' = 'played';
+    for (let i = 0; i < items.length; i++) {
       if (seq !== speakSeq) return;
-      await speakSingleItem(item, seq, { voiceStyle: options?.voiceStyle });
+      options?.onItemStart?.(i);
+      lastOutcome = await speakSingleItem(items[i], seq, {
+        voiceStyle: options?.voiceStyle,
+        onProgress: (frac) => options?.onItemProgress?.(i, frac),
+      });
+      if (lastOutcome === 'blocked') break;
     }
+    if (seq === speakSeq) options?.onDone?.(lastOutcome);
   })();
 }
 
@@ -835,6 +901,9 @@ export function speakFeedback(
     thenClipId?: string;
     alsoLevelUp?: boolean;
     interrupt?: boolean;
+    onItemStart?: (index: number) => void;
+    onItemProgress?: (index: number, fraction: number) => void;
+    onDone?: (outcome: 'played' | 'blocked' | 'failed') => void;
   }
 ): string {
   const clip = pickFeedbackClip(kind);
@@ -850,7 +919,12 @@ export function speakFeedback(
   } else if (options?.thenText) {
     items.push(options.thenText);
   }
-  speakSequence(items, true, { interrupt: options?.interrupt });
+  speakSequence(items, true, {
+    interrupt: options?.interrupt,
+    onItemStart: options?.onItemStart,
+    onItemProgress: options?.onItemProgress,
+    onDone: options?.onDone,
+  });
   return clip.text;
 }
 

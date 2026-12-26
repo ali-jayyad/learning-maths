@@ -266,6 +266,29 @@
   animation: nextButtonBounce 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
+@keyframes clockHandBounce {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  24% {
+    transform: scale(1.56, 1.16);
+  }
+  38% {
+    transform: scale(1.48, 1.13);
+  }
+  62% {
+    transform: scale(0.95, 0.97);
+  }
+  80% {
+    transform: scale(1.32, 1.1);
+  }
+}
+
+.anim-clock-hand-bounce {
+  animation: clockHandBounce 760ms cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
 .confetti-piece {
   animation: confettiFall var(--dur, 1.8s) cubic-bezier(0.22, 0.61, 0.36, 1)
     forwards;
@@ -283,6 +306,7 @@
   .anim-sparkle,
   .anim-sway,
   .anim-next-bounce,
+  .anim-clock-hand-bounce,
   .confetti-piece {
     animation: none !important;
   }

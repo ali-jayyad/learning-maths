@@ -550,6 +550,52 @@ export function generateTracingRound(
   };
 }
 
+export function buildClockHint(hour: number, minute: number): string {
+  const h = ((Math.floor(hour) - 1 + 12) % 12) + 1;
+  const m = Math.max(0, Math.min(59, Math.floor(minute)));
+  const spoken = formatClockSpeech(h, m);
+  if (m === 0) {
+    return `The long minute hand points up to 12, and the short hour hand points to ${h}. That means ${spoken}!`;
+  }
+  if (m === 30) {
+    return `The long hand points straight down to 6, and the short hand is past ${h}. That means ${spoken}!`;
+  }
+  if (m === 15 || m === 45) {
+    return `Look at the short hour hand near ${h} and the long minute hand at ${m === 15 ? 3 : 9}. That is ${spoken}!`;
+  }
+  return `Look at the short hour hand near ${h} and the long minute hand at ${m} minutes. That means ${spoken}!`;
+}
+
+export type ClockHintHand = 'hour' | 'minute' | 'both' | null;
+
+export function getClockHintActiveHand(
+  minute: number,
+  progress: number,
+  isActive: boolean
+): ClockHintHand {
+  if (!isActive || !Number.isFinite(progress) || progress < 0 || progress >= 1) {
+    return null;
+  }
+  const m = ((Math.floor(minute) % 60) + 60) % 60;
+  if (m === 0) {
+    if (progress < 0.4) return 'minute';
+    if (progress < 0.77) return 'hour';
+    return 'both';
+  }
+  if (m === 30) {
+    if (progress < 0.43) return 'minute';
+    if (progress < 0.76) return 'hour';
+    return 'both';
+  }
+  if (progress < 0.39) return 'hour';
+  if (progress < 0.73) return 'minute';
+  return 'both';
+}
+
+export function estimateClockHintDurationMs(hintText: string): number {
+  return Math.max(6800, Math.min(9600, Math.round(hintText.length * 88)));
+}
+
 export function generateClockRound(
   difficulty: ActivityDifficulty = 'easy',
   previousKey?: string,
@@ -598,12 +644,7 @@ export function generateClockRound(
   }
 
   const choices = shuffle(Array.from(map.values()), rng);
-  const hint =
-    minute === 0
-      ? `The long minute hand points up to 12, and the short hour hand points to ${hour}. That means ${formatClockSpeech(hour, minute)}!`
-      : minute === 30
-        ? `The long hand points straight down to 6, and the short hand is past ${hour}. That means ${formatClockSpeech(hour, minute)}!`
-        : `Look at the short hour hand near ${hour} and the long minute hand at ${minute === 15 ? 3 : 9}. That is ${formatClockSpeech(hour, minute)}!`;
+  const hint = buildClockHint(hour, minute);
 
   return {
     hour,

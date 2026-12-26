@@ -248,10 +248,13 @@ test('parseStoredProgress handles invalid JSON safely and migrates old saves cle
 });
 
 import {
+  buildClockHint,
+  estimateClockHintDurationMs,
   formatClockDigital,
   formatClockSpeech,
   generateClockRound,
   generateTracingRound,
+  getClockHintActiveHand,
 } from './mathLogic';
 import {
   computeTraceCoverage,
@@ -306,6 +309,29 @@ test('clock helpers format speech/digital labels and generate valid distinct cho
     assert.equal(new Set(med.choices.map((c) => c.label)).size, 3);
     assert.ok(med.choices.some((c) => c.hour === med.hour && c.minute === med.minute));
   }
+
+  // Clock hints & active hand synchronization phases
+  assert.ok(buildClockHint(3, 0).includes('long minute hand points up to 12'));
+  assert.ok(buildClockHint(6, 30).includes('long hand points straight down to 6'));
+  assert.ok(buildClockHint(2, 15).includes('short hour hand near 2'));
+  assert.ok(buildClockHint(4, 45).includes('long minute hand at 9'));
+
+  // For :00 and :30, minute hand is mentioned first, then hour hand, then both
+  assert.equal(getClockHintActiveHand(0, 0.1, false), null);
+  assert.equal(getClockHintActiveHand(0, 0.1, true), 'minute');
+  assert.equal(getClockHintActiveHand(0, 0.55, true), 'hour');
+  assert.equal(getClockHintActiveHand(0, 0.88, true), 'both');
+  assert.equal(getClockHintActiveHand(30, 0.2, true), 'minute');
+  assert.equal(getClockHintActiveHand(30, 0.6, true), 'hour');
+  assert.equal(getClockHintActiveHand(30, 1.0, true), null);
+
+  // For :15 and :45, hour hand is mentioned first, then minute hand, then both
+  assert.equal(getClockHintActiveHand(15, 0.15, true), 'hour');
+  assert.equal(getClockHintActiveHand(15, 0.55, true), 'minute');
+  assert.equal(getClockHintActiveHand(45, 0.85, true), 'both');
+
+  assert.ok(estimateClockHintDurationMs(buildClockHint(3, 0)) >= 6800);
+  assert.ok(estimateClockHintDurationMs(buildClockHint(4, 45)) <= 9600);
 });
 
 test('number tracing paths exist for 1..10 and compute accurate coverage', () => {
@@ -620,6 +646,77 @@ test('tracingPaths rejects incomplete strokes, verifies all strokes/endpoints, a
   assert.equal(resolveTracingStage({ difficulty: 'medium', mode: 'quiz', step: 1, practiceDigit: 1 }), 'independent');
   assert.equal(resolveTracingStage({ difficulty: 'easy', mode: 'practice', step: 1, practiceDigit: 3 }), 'guided');
   assert.equal(resolveTracingStage({ difficulty: 'easy', mode: 'practice', step: 1, practiceDigit: 7 }), 'independent');
+  assert.equal(
+    resolveTracingStage({
+      difficulty: 'easy',
+      mode: 'practice',
+      step: 1,
+      practiceDigit: 7,
+      practiceStage: 'guided',
+    }),
+    'guided'
+  );
+
+  // Digit 6 bottom loop curves downward around (50, 82) counterclockwise after vertical stem (32, 65)
+  const pts6 = NUMBER_TRACE_PATHS[6].strokes[0];
+  const stemIdx = pts6.findIndex((p) => p.x === 32 && p.y === 65);
+  assert.ok(stemIdx > 0 && stemIdx + 2 < pts6.length);
+  assert.ok(pts6[stemIdx + 1].y > 65, 'digit 6 loop must curve downward after (32, 65)');
+
+  // Backwards tracing, isolated dot-tapping, and zigzags must not pass
+  assert.equal(evaluateTraceProgress(def1, [...def1.strokes[0]].reverse()).isComplete, false);
+  const isolatedDots2 = [
+    [32, 30], [40, 22], [49, 18], [58, 22], [67, 34], [58, 46],
+    [50, 58], [41, 70], [32, 82], [45, 82], [58, 82], [70, 82],
+  ].map(([x, y]) => [{ x, y }]);
+  assert.equal(evaluateTraceProgress(NUMBER_TRACE_PATHS[2], isolatedDots2).isComplete, false);
+  const zigzag1 = [
+    { x: 43, y: 18 }, { x: 57, y: 25 }, { x: 43, y: 32 }, { x: 57, y: 40 },
+    { x: 43, y: 48 }, { x: 57, y: 56 }, { x: 43, y: 64 }, { x: 57, y: 72 }, { x: 50, y: 84 },
+  ];
+  assert.equal(evaluateTraceProgress(def1, [zigzag1]).isComplete, false);
+
+  // Genuine slightly wobbly traces still pass cleanly across all 10 digits
+  for (let d = 1; d <= 10; d++) {
+    const def = NUMBER_TRACE_PATHS[d];
+    const wobbly = def.strokes.map((st) =>
+      st.map((p, i) => ({ x: p.x + Math.sin(i * 0.9) * 3, y: p.y + Math.cos(i * 0.9) * 2.5 }))
+    );
+    assert.equal(evaluateTraceProgress(def, wobbly).isComplete, true, `wobbly trace failed for ${d}`);
+
+    // Stopping 3 points early on ANY digit 1..10 must NOT complete prematurely
+    const lastIdx = def.strokes.length - 1;
+    const partial = def.strokes.map((st, idx) => (idx === lastIdx ? st.slice(0, st.length - 3) : st));
+    assert.equal(
+      evaluateTraceProgress(def, partial).isComplete,
+      false,
+      `premature completion on digit ${d}`
+    );
+
+    // Skipping a visible chunk in the middle of stroke 0 must NOT pass
+    const st0 = def.strokes[0];
+    const mid = Math.floor(st0.length / 2);
+    if (mid > 3) {
+      const withGap = [st0.slice(0, mid - 3), st0.slice(mid + 3), ...def.strokes.slice(1)];
+      assert.equal(
+        evaluateTraceProgress(def, withGap).isComplete,
+        false,
+        `skipped gap falsely passed on digit ${d}`
+      );
+    }
+  }
+
+  // Completing an unfinished loop (8 or 10) with a follow-up finishing stroke passes cleanly
+  const p8 = NUMBER_TRACE_PATHS[8].strokes[0];
+  assert.equal(
+    evaluateTraceProgress(NUMBER_TRACE_PATHS[8], [p8.slice(0, p8.length - 5), p8.slice(p8.length - 7)]).isComplete,
+    true
+  );
+  const p10 = NUMBER_TRACE_PATHS[10];
+  assert.equal(
+    evaluateTraceProgress(p10, [p10.strokes[0], p10.strokes[1].slice(0, -4), p10.strokes[1].slice(-6)]).isComplete,
+    true
+  );
 
   const cycle4 = getGhostAnimationCycleMs(def4);
   const midStroke1 = sampleGhostAnimation(def4, 600);

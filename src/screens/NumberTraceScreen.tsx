@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Eraser, Eye, Lightbulb, Play, Volume2 } from 'lucide-react';
+import { Eraser, Eye, Lightbulb, Play, RotateCcw, Volume2 } from 'lucide-react';
 import { ANIMALS } from '../game/catalog';
 import {
   ActivityDifficulty,
@@ -17,9 +17,10 @@ import {
   resolveTracingStage,
   sampleGhostAnimation,
   strokeToSvgPath,
+  TRACE_STROKE_THRESHOLD,
   TracePoint,
+  TracingStage,
 } from '../game/tracingPaths';
-import { StarIcon } from '../components/StorybookArt';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
 import { RoundProgressBar } from '../components/RoundProgressBar';
 import { RoundCelebration } from '../components/RoundCelebration';
@@ -27,6 +28,7 @@ import { GameAudioControls, GameLayoutShell } from '../components/GameLayoutShel
 import { AnimatedNextButton } from '../components/AnimatedNextButton';
 import {
   playBasketDropSfx,
+  playGentleRetrySfx,
   playPopSfx,
   playSuccessChimeSfx,
   speakFeedback,
@@ -52,6 +54,8 @@ interface NumberTraceScreenProps {
   onGoHub: () => void;
 }
 
+const TRACE_PRACTICE_PRAISE_IDS = ['praise_1', 'praise_3', 'praise_4'] as const;
+
 export function NumberTraceScreen({
   initialDifficulty,
   voiceEnabled,
@@ -66,6 +70,7 @@ export function NumberTraceScreen({
   const [wrongTriesCount, setWrongTriesCount] = useState(0);
   const [difficulty, setDifficulty] = useState<ActivityDifficulty>(initialDifficulty);
   const [mode, setMode] = useState<'quiz' | 'practice'>('quiz');
+  const [practiceStage, setPracticeStage] = useState<TracingStage>('guided');
   const [round, setRound] = useState<TracingRound>(() =>
     generateTracingRound(initialDifficulty)
   );
@@ -86,16 +91,21 @@ export function NumberTraceScreen({
   const [ghostTickMs, setGhostTickMs] = useState(0);
   const rafRef = useRef<number | null>(null);
   const demoStartTimeRef = useRef<number>(0);
+  const finaleTimerRef = useRef<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const drawingRef = useRef(false);
+  const currentStrokeRef = useRef<TracePoint[]>([]);
 
   const activeDigit = mode === 'quiz' ? round.target : practiceDigit;
+  const activePrompt =
+    mode === 'quiz' ? round.prompt : `Trace the number ${practiceDigit}!`;
   const traceDef = NUMBER_TRACE_PATHS[activeDigit] ?? NUMBER_TRACE_PATHS[1];
   const stage = resolveTracingStage({
     difficulty,
     mode,
     step,
     practiceDigit,
+    practiceStage,
   });
   const shouldAutoGhost =
     stage === 'guided' && status === 'playing' && !hasDrawnSinceReset;
@@ -112,10 +122,40 @@ export function NumberTraceScreen({
   );
   const pct = evaluation.displayPercent;
 
+  const isStrokeFinished = (idx: number) => {
+    if (status === 'success') return true;
+    if (traceDef.strokes.length === 1) return false;
+    return (
+      !isDrawing &&
+      (evaluation.strokeCoverages[idx] ?? 0) >= TRACE_STROKE_THRESHOLD &&
+      !(evaluation.strokeHasGap[idx] ?? false)
+    );
+  };
+
+  const activeGuideStrokeIdx = useMemo(() => {
+    const idx = evaluation.strokeCoverages.findIndex(
+      (cov, i) => cov < TRACE_STROKE_THRESHOLD || (evaluation.strokeHasGap[i] ?? false)
+    );
+    return idx === -1 ? Math.max(0, traceDef.strokes.length - 1) : idx;
+  }, [evaluation.strokeCoverages, evaluation.strokeHasGap, traceDef.strokes.length]);
+
   const ghostFrame = useMemo(() => {
     if (!isGhostActive) return null;
     return sampleGhostAnimation(traceDef, ghostTickMs);
   }, [isGhostActive, traceDef, ghostTickMs]);
+
+  const clearFinaleTimer = () => {
+    if (finaleTimerRef.current !== null) {
+      window.clearTimeout(finaleTimerRef.current);
+      finaleTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      clearFinaleTimer();
+    };
+  }, []);
 
   useEffect(() => {
     setDifficulty(initialDifficulty);
@@ -131,12 +171,13 @@ export function NumberTraceScreen({
     }
 
     const cycleMs = getGhostAnimationCycleMs(traceDef);
+    const manualDemoMaxMs = cycleMs * 2;
     demoStartTimeRef.current = performance.now();
     setGhostTickMs(0);
 
     const tick = (now: number) => {
-      const elapsed = now - demoStartTimeRef.current;
-      if (isManualDemo && !shouldAutoGhost && elapsed >= cycleMs) {
+      const elapsed = Math.max(0, now - demoStartTimeRef.current);
+      if (isManualDemo && !shouldAutoGhost && elapsed >= manualDemoMaxMs) {
         setIsManualDemo(false);
         setGhostTickMs(0);
         rafRef.current = null;
@@ -160,11 +201,7 @@ export function NumberTraceScreen({
   useEffect(() => {
     if (!hasIntroRef.current) {
       hasIntroRef.current = true;
-      speakGameIntro(
-        'tracing',
-        mode === 'quiz' ? round.prompt : `Trace the number ${practiceDigit}!`,
-        voiceEnabled
-      );
+      speakGameIntro('tracing', activePrompt, voiceEnabled);
       return;
     }
     if (mode === 'quiz') {
@@ -184,12 +221,15 @@ export function NumberTraceScreen({
   };
 
   const resetCanvas = () => {
+    clearFinaleTimer();
     stopDemo();
     drawingRef.current = false;
+    currentStrokeRef.current = [];
     setIsDrawing(false);
     setHasDrawnSinceReset(false);
     setStrokes([]);
     setCurrentStroke([]);
+    setWrongTriesCount(0);
     setStatus('playing');
     setMood('idle');
     setFeedback('');
@@ -219,16 +259,31 @@ export function NumberTraceScreen({
 
   const completeDigit = () => {
     if (status === 'success') return;
+    clearFinaleTimer();
     stopDemo();
+    if (currentStrokeRef.current.length > 0) {
+      const finalized = [...currentStrokeRef.current];
+      currentStrokeRef.current = [];
+      setStrokes((prev) => [...prev, finalized]);
+      setCurrentStroke([]);
+    }
+    drawingRef.current = false;
+    setIsDrawing(false);
+    setWrongTriesCount(0);
     playSuccessChimeSfx(soundEnabled);
     setStatus('success');
     setMood('happy');
 
     if (mode === 'practice') {
-      const spoke = speakFeedback('praise', voiceEnabled, {
-        thenText: numberWord(practiceDigit),
-      });
-      setFeedback(`${spoke} You traced ${numberWord(practiceDigit)}!`);
+      const clipId =
+        TRACE_PRACTICE_PRAISE_IDS[
+          practiceDigit % TRACE_PRACTICE_PRAISE_IDS.length
+        ];
+      speakSequence(
+        [{ clipId }, { clipId: `num_${practiceDigit}`, fallbackText: numberWord(practiceDigit) }],
+        voiceEnabled
+      );
+      setFeedback(`Awesome tracing! You drew ${numberWord(practiceDigit)}!`);
       return;
     }
 
@@ -243,25 +298,24 @@ export function NumberTraceScreen({
       setEarnedBadges((p) => Array.from(new Set([...p, ...out.newBadgeIds])));
     }
     const levelNote = out.leveledUp ? ' Level Up! Now trying 1 to 10!' : '';
-    const spoke = speakFeedback('praise', voiceEnabled, {
+    speakFeedback('praise', voiceEnabled, {
       alsoLevelUp: out.leveledUp,
       thenClipId: isLast ? 'milestone_trophy' : undefined,
     });
-    setFeedback(`${spoke} You traced ${numberWord(activeDigit)}!${levelNote}`);
+    setFeedback(`Great job! You traced ${numberWord(activeDigit)}!${levelNote}`);
     if (out.leveledUp) {
       setDifficulty(out.newDifficulty);
     }
     if (isLast) {
-      window.setTimeout(() => setShowFinale(true), 900);
+      finaleTimerRef.current = window.setTimeout(() => {
+        finaleTimerRef.current = null;
+        setShowFinale(true);
+      }, 900);
     }
   };
 
   useEffect(() => {
-    if (
-      status !== 'success' &&
-      evaluation.isComplete &&
-      (!isDrawing || evaluation.overallCoverage >= 0.95)
-    ) {
+    if (status !== 'success' && evaluation.isComplete && !isDrawing) {
       completeDigit();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -284,8 +338,13 @@ export function NumberTraceScreen({
     setHasDrawnSinceReset(true);
     const pt = toSvgCoords(e.clientX, e.clientY);
     if (!pt) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore synthetic events without active pointer capture
+    }
     drawingRef.current = true;
+    currentStrokeRef.current = [pt];
     setIsDrawing(true);
     setFeedback('');
     setCurrentStroke([pt]);
@@ -296,44 +355,77 @@ export function NumberTraceScreen({
     if (!drawingRef.current || status === 'success') return;
     const pt = toSvgCoords(e.clientX, e.clientY);
     if (!pt) return;
-    setCurrentStroke((prev) => {
-      const last = prev[prev.length - 1];
-      if (last && Math.hypot(pt.x - last.x, pt.y - last.y) < 1.2) return prev;
-      return [...prev, pt];
-    });
+    const prev = currentStrokeRef.current;
+    const last = prev[prev.length - 1];
+    if (last && Math.hypot(pt.x - last.x, pt.y - last.y) < 1.0) return;
+    const next = [...prev, pt];
+    currentStrokeRef.current = next;
+    setCurrentStroke(next);
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!drawingRef.current) return;
     drawingRef.current = false;
     setIsDrawing(false);
-    const releasedStroke = currentStroke;
-    const nextStrokes =
-      releasedStroke.length > 0 ? [...strokes, releasedStroke] : strokes;
-    const nextEval = evaluateTraceProgress(traceDef, nextStrokes);
-    if (releasedStroke.length > 0) {
-      setStrokes(nextStrokes);
-      playBasketDropSfx(soundEnabled, Math.min(10, strokes.length + 2));
-    }
-    setCurrentStroke([]);
-    if (!nextEval.isComplete) {
-      if (nextEval.isOffPath) {
-        setMood('hint');
-        const nextWrong = wrongTriesCount + 1;
-        setWrongTriesCount(nextWrong);
-        if (nextWrong >= 3) {
-          speakText('Keep going! Follow the dotted line carefully!', voiceEnabled);
-          setWrongTriesCount(0);
-        }
+
+    let releasedStroke = currentStrokeRef.current;
+    const endPt = toSvgCoords(e.clientX, e.clientY);
+    if (endPt) {
+      const last = releasedStroke[releasedStroke.length - 1];
+      if (!last || Math.hypot(endPt.x - last.x, endPt.y - last.y) >= 0.4) {
+        releasedStroke = [...releasedStroke, endPt];
       }
     }
+    currentStrokeRef.current = [];
+    setCurrentStroke([]);
+
+    const nextStrokes =
+      releasedStroke.length > 0 ? [...strokes, releasedStroke] : strokes;
+    if (releasedStroke.length > 0) {
+      setStrokes(nextStrokes);
+    }
+
+    if (status === 'success') return;
+    const nextEval = evaluateTraceProgress(traceDef, nextStrokes);
+    if (nextEval.isComplete) return;
+
+    if (nextEval.isOffPath) {
+      playGentleRetrySfx(soundEnabled);
+      setMood('hint');
+      setFeedback('Follow the dotted line from the golden star!');
+      const nextWrong = wrongTriesCount + 1;
+      setWrongTriesCount(nextWrong);
+      if (nextWrong >= 3) {
+        speakText('Keep going! Follow the dotted line carefully!', voiceEnabled);
+        setWrongTriesCount(0);
+      }
+    } else if (releasedStroke.length > 0) {
+      setWrongTriesCount(0);
+      setMood('idle');
+      if (nextEval.displayPercent >= 70) {
+        setFeedback('Almost there! Finish tracing the rest of the dotted line!');
+      } else {
+        setFeedback('');
+      }
+      playBasketDropSfx(soundEnabled, Math.min(10, strokes.length + 2));
+    }
+  };
+
+  const handleUndoStroke = () => {
+    if (strokes.length === 0 || status === 'success') return;
+    stopDemo();
+    setStrokes((prev) => prev.slice(0, -1));
+    setWrongTriesCount(0);
+    setMood('idle');
+    setFeedback('');
   };
 
   const handleShowDemo = () => {
     stopDemo();
     setMood('hint');
     setIsManualDemo(true);
-    speakText(traceDef.hint, voiceEnabled);
+    setFeedback(traceDef.hint);
+    speakText(traceDef.hint, true);
   };
 
   const bottomControls = (
@@ -342,8 +434,13 @@ export function NumberTraceScreen({
         <button
           type="button"
           onClick={() => {
+            if (mode === 'quiz') return;
             setMode('quiz');
-            startFreshSeries(difficulty);
+            if (completed >= ROUND_LENGTH) {
+              startFreshSeries(difficulty);
+            } else {
+              resetCanvas();
+            }
           }}
           className={`px-3 py-1.5 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
             mode === 'quiz' ? 'bg-[#DB2777] text-white' : 'text-[#9D174D]'
@@ -354,6 +451,7 @@ export function NumberTraceScreen({
         <button
           type="button"
           onClick={() => {
+            if (mode === 'practice') return;
             setMode('practice');
             resetCanvas();
           }}
@@ -365,7 +463,7 @@ export function NumberTraceScreen({
         </button>
       </div>
 
-      {mode === 'quiz' && (
+      {mode === 'quiz' ? (
         <div className="flex items-center gap-1 bg-[#FFF1F2] p-1 rounded-xl border border-[#FECDD3]">
           <button
             type="button"
@@ -390,6 +488,31 @@ export function NumberTraceScreen({
             1–10
           </button>
         </div>
+      ) : (
+        <div className="flex items-center gap-1 bg-[#EFF6FF] p-1 rounded-xl border border-[#BFDBFE]">
+          <button
+            type="button"
+            onClick={() => setPracticeStage('guided')}
+            className={`px-3 py-1.5 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+              practiceStage === 'guided'
+                ? 'bg-[#0284C7] text-white'
+                : 'text-[#0369A1]'
+            }`}
+          >
+            Guided
+          </button>
+          <button
+            type="button"
+            onClick={() => setPracticeStage('independent')}
+            className={`px-3 py-1.5 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+              practiceStage === 'independent'
+                ? 'bg-[#059669] text-white'
+                : 'text-[#047857]'
+            }`}
+          >
+            Solo
+          </button>
+        </div>
       )}
     </>
   );
@@ -402,7 +525,7 @@ export function NumberTraceScreen({
         showControls={showControls}
         onToggleControls={onToggleControls}
       >
-        <section className="rounded-[28px] bg-[#FFFDF8] border-3 border-[#F9A8D4] shadow-[0_8px_0_#DB277722,0_14px_24px_rgba(74,48,24,0.08)] p-3 sm:p-5 flex flex-col gap-2.5 sm:gap-4">
+        <section className="rounded-[28px] bg-[#FFFDF8] border-3 border-[#F9A8D4] shadow-[0_8px_0_#DB277722,0_14px_24px_rgba(74,48,24,0.08)] p-2.5 sm:p-5 flex flex-col gap-2 sm:gap-4">
           {/* Compact Top Play Header */}
           <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
             <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
@@ -415,18 +538,40 @@ export function NumberTraceScreen({
               />
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 mb-0.5">
-                  <span
-                    data-testid="trace-stage-badge"
-                    data-stage={stage}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-display font-bold text-[11px] border ${
-                      stage === 'guided'
-                        ? 'bg-[#E0F2FE] text-[#0369A1] border-[#7DD3FC]'
-                        : 'bg-[#ECFDF5] text-[#047857] border-[#6EE7B7]'
-                    }`}
-                  >
-                    <Eye className="w-3 h-3" />
-                    {stage === 'guided' ? 'Guided' : 'Solo'}
-                  </span>
+                  {mode === 'practice' ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPracticeStage((s) =>
+                          s === 'guided' ? 'independent' : 'guided'
+                        )
+                      }
+                      aria-label="Toggle guided helpers"
+                      data-testid="trace-stage-badge"
+                      data-stage={stage}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-display font-bold text-[11px] border cursor-pointer ${
+                        stage === 'guided'
+                          ? 'bg-[#E0F2FE] text-[#0369A1] border-[#7DD3FC]'
+                          : 'bg-[#ECFDF5] text-[#047857] border-[#6EE7B7]'
+                      }`}
+                    >
+                      <Eye className="w-3 h-3" />
+                      {stage === 'guided' ? 'Guided' : 'Solo'}
+                    </button>
+                  ) : (
+                    <span
+                      data-testid="trace-stage-badge"
+                      data-stage={stage}
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-display font-bold text-[11px] border ${
+                        stage === 'guided'
+                          ? 'bg-[#E0F2FE] text-[#0369A1] border-[#7DD3FC]'
+                          : 'bg-[#ECFDF5] text-[#047857] border-[#6EE7B7]'
+                      }`}
+                    >
+                      <Eye className="w-3 h-3" />
+                      {stage === 'guided' ? 'Guided' : 'Solo'}
+                    </span>
+                  )}
                 </div>
                 <h1 className="font-display font-bold text-lg sm:text-3xl text-[#3A2514] leading-tight">
                   Trace{' '}
@@ -454,53 +599,68 @@ export function NumberTraceScreen({
           </div>
 
           {/* Visible Action Buttons Toolbar */}
-          <div className="flex items-center justify-center gap-2 flex-wrap">
+          <div className="grid grid-cols-5 sm:flex sm:flex-wrap items-center justify-center gap-1 sm:gap-2">
             <button
               type="button"
               onClick={handleShowDemo}
               aria-label="Show me how to trace"
-              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] shadow-[0_3px_0_#38BDF8] cursor-pointer"
+              className="toy-btn flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-3 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-[10.5px] sm:text-sm border-2 border-[#7DD3FC] shadow-[0_2px_0_#38BDF8] sm:shadow-[0_3px_0_#38BDF8] cursor-pointer whitespace-nowrap"
             >
-              <Play className="w-4 h-4" strokeWidth={2.5} />
+              <Play className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" strokeWidth={2.5} />
               <span>Show Me</span>
             </button>
             <button
               type="button"
               onClick={() => {
-                speakText(traceDef.hint, voiceEnabled);
+                speakText(traceDef.hint, true);
                 setMood('hint');
+                setFeedback(traceDef.hint);
               }}
               aria-label="Hint"
-              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FCD34D] shadow-[0_3px_0_#F59E0B] cursor-pointer"
+              className="toy-btn flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-3 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-[10.5px] sm:text-sm border-2 border-[#FCD34D] shadow-[0_2px_0_#F59E0B] sm:shadow-[0_3px_0_#F59E0B] cursor-pointer whitespace-nowrap"
             >
-              <Lightbulb className="w-4 h-4" strokeWidth={2.5} />
+              <Lightbulb className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" strokeWidth={2.5} />
               <span>Hint</span>
             </button>
             <button
               type="button"
               onClick={() => {
-                speakText(round.prompt, voiceEnabled);
+                speakText(activePrompt, true);
               }}
               aria-label="Listen to instructions"
-              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#DCFCE7] text-[#15803D] font-display font-bold text-xs sm:text-sm border-2 border-[#86EFAC] shadow-[0_3px_0_#4ADE80] cursor-pointer"
+              className="toy-btn flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-3 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl bg-[#DCFCE7] text-[#15803D] font-display font-bold text-[10.5px] sm:text-sm border-2 border-[#86EFAC] shadow-[0_2px_0_#4ADE80] sm:shadow-[0_3px_0_#4ADE80] cursor-pointer whitespace-nowrap"
             >
-              <Volume2 className="w-4 h-4" strokeWidth={2.5} />
+              <Volume2 className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" strokeWidth={2.5} />
               <span>Listen</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleUndoStroke}
+              disabled={strokes.length === 0 || status === 'success'}
+              aria-label="Undo last stroke"
+              className={`toy-btn flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-3 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl font-display font-bold text-[10.5px] sm:text-sm border-2 whitespace-nowrap ${
+                strokes.length === 0 || status === 'success'
+                  ? 'bg-[#F5F5F4] text-[#A8A29E] border-[#E7E5E4] opacity-60 cursor-not-allowed'
+                  : 'bg-[#EDE9FE] text-[#6D28D9] border-[#C4B5FD] shadow-[0_2px_0_#8B5CF6] sm:shadow-[0_3px_0_#8B5CF6] cursor-pointer'
+              }`}
+            >
+              <RotateCcw className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" strokeWidth={2.5} />
+              <span>Undo</span>
             </button>
             <button
               type="button"
               onClick={resetCanvas}
               aria-label="Clear and redraw"
-              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-[#FCE7F3] text-[#9D174D] font-display font-bold text-xs sm:text-sm border-2 border-[#F9A8D4] shadow-[0_3px_0_#EC4899] cursor-pointer"
+              className="toy-btn flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-3 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl bg-[#FCE7F3] text-[#9D174D] font-display font-bold text-[10.5px] sm:text-sm border-2 border-[#F9A8D4] shadow-[0_2px_0_#EC4899] sm:shadow-[0_3px_0_#EC4899] cursor-pointer whitespace-nowrap"
             >
-              <Eraser className="w-4 h-4" strokeWidth={2.5} />
+              <Eraser className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" strokeWidth={2.5} />
               <span>Clear</span>
             </button>
           </div>
 
-          {/* Practice number picker */}
+          {/* Practice number picker (5x2 on mobile so no orphan row) */}
           {mode === 'practice' && (
-            <div className="flex flex-wrap items-center justify-center gap-1.5">
+            <div className="grid grid-cols-5 sm:flex sm:flex-wrap items-center justify-center justify-items-center gap-1 sm:gap-1.5 max-w-[215px] sm:max-w-none mx-auto">
               {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((d) => (
                 <button
                   key={d}
@@ -509,9 +669,9 @@ export function NumberTraceScreen({
                     setPracticeDigit(d);
                     resetCanvas();
                   }}
-                  className={`toy-btn w-9 h-9 sm:w-11 sm:h-11 rounded-xl font-display font-bold text-base sm:text-lg tabular-nums border-2 cursor-pointer ${
+                  className={`toy-btn w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl font-display font-bold text-sm sm:text-lg tabular-nums border-2 cursor-pointer ${
                     practiceDigit === d
-                      ? 'bg-[#DB2777] text-white border-white shadow-[0_3px_0_#9D174D]'
+                      ? 'bg-[#DB2777] text-white border-white shadow-[0_2px_0_#9D174D] sm:shadow-[0_3px_0_#9D174D]'
                       : 'bg-[#FFFDF8] text-[#9D174D] border-[#FBCFE8]'
                   }`}
                 >
@@ -521,9 +681,9 @@ export function NumberTraceScreen({
             </div>
           )}
 
-          <div className="flex flex-col md:flex-row items-center justify-center gap-3 sm:gap-8">
-            {/* Interactive Chalkboard / Meadow Slate (Bigger size) */}
-            <div className="relative w-full max-w-[320px] sm:max-w-[440px] aspect-square rounded-[28px] bg-[#FFFBF0] border-4 border-[#F472B6] shadow-[0_6px_0_#DB277733,inset_0_4px_12px_rgba(74,48,24,0.06)] overflow-hidden">
+          <div className="flex flex-col md:flex-row items-center justify-center gap-2 sm:gap-8">
+            {/* Interactive Chalkboard / Meadow Slate */}
+            <div className="relative w-full max-w-[224px] min-[390px]:max-w-[270px] sm:max-w-[420px] aspect-square rounded-[24px] sm:rounded-[28px] bg-[#FFFBF0] border-4 border-[#F472B6] shadow-[0_6px_0_#DB277733,inset_0_4px_12px_rgba(74,48,24,0.06)] overflow-hidden">
               <svg
                 ref={svgRef}
                 viewBox="0 0 100 100"
@@ -548,28 +708,34 @@ export function NumberTraceScreen({
                 <line x1="8" y1="84" x2="92" y2="84" stroke="#BBF7D0" strokeWidth="1" />
 
                 {/* Big soft dotted guide paths */}
-                {traceDef.strokes.map((st, idx) => (
-                  <path
-                    key={`guide-${idx}`}
-                    d={strokeToSvgPath(st)}
-                    fill="none"
-                    stroke={status === 'success' ? '#86EFAC' : '#E5E7EB'}
-                    strokeWidth="12"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                ))}
-                {traceDef.strokes.map((st, idx) => (
-                  <path
-                    key={`dots-${idx}`}
-                    d={strokeToSvgPath(st)}
-                    fill="none"
-                    stroke={status === 'success' ? '#16A34A' : '#9CA3AF'}
-                    strokeWidth="1.6"
-                    strokeDasharray="0.8 4.2"
-                    strokeLinecap="round"
-                  />
-                ))}
+                {traceDef.strokes.map((st, idx) => {
+                  const strokeDone = isStrokeFinished(idx);
+                  return (
+                    <path
+                      key={`guide-${idx}`}
+                      d={strokeToSvgPath(st)}
+                      fill="none"
+                      stroke={strokeDone ? '#BBF7D0' : '#E5E7EB'}
+                      strokeWidth="12"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  );
+                })}
+                {traceDef.strokes.map((st, idx) => {
+                  const strokeDone = isStrokeFinished(idx);
+                  return (
+                    <path
+                      key={`dots-${idx}`}
+                      d={strokeToSvgPath(st)}
+                      fill="none"
+                      stroke={strokeDone ? '#16A34A' : '#9CA3AF'}
+                      strokeWidth="1.6"
+                      strokeDasharray="0.8 4.2"
+                      strokeLinecap="round"
+                    />
+                  );
+                })}
 
                 {/* Directional chevron arrows during Guided stage or manual Show Me */}
                 {showTeachingGuides &&
@@ -580,12 +746,12 @@ export function NumberTraceScreen({
                         key={`dir-${sIdx}-${mIdx}`}
                         transform={`translate(${m.x}, ${m.y}) rotate(${m.angleDeg})`}
                         data-testid="trace-direction-arrow"
-                        opacity="0.7"
+                        opacity={sIdx === activeGuideStrokeIdx ? '0.85' : '0.45'}
                       >
                         <path
                           d="M -2.2 -2.4 L 1.6 0 L -2.2 2.4"
                           fill="none"
-                          stroke="#64748B"
+                          stroke={sIdx === activeGuideStrokeIdx ? '#0369A1' : '#64748B'}
                           strokeWidth="1.4"
                           strokeLinecap="round"
                           strokeLinejoin="round"
@@ -639,7 +805,7 @@ export function NumberTraceScreen({
                   <path
                     d={strokeToSvgPath(currentStroke)}
                     fill="none"
-                    stroke="#F43F5E"
+                    stroke={status === 'success' ? '#22C55E' : '#F43F5E'}
                     strokeWidth="7.5"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -654,12 +820,15 @@ export function NumberTraceScreen({
                     const ePt = st[st.length - 1];
                     if (!sPt || !ePt) return null;
                     const sameSpot = Math.hypot(ePt.x - sPt.x, ePt.y - sPt.y) < 4;
+                    const strokeDone = isStrokeFinished(idx);
+                    const isActiveStroke = idx === activeGuideStrokeIdx;
                     return (
                       <g key={`markers-${idx}`} pointerEvents="none">
                         {!sameSpot && (
                           <g
                             transform={`translate(${ePt.x}, ${ePt.y})`}
                             data-testid="trace-end-badge"
+                            opacity={isActiveStroke ? 1 : 0.6}
                           >
                             <circle
                               r="3.4"
@@ -674,15 +843,27 @@ export function NumberTraceScreen({
                           transform={`translate(${sPt.x}, ${sPt.y})`}
                           data-testid="trace-start-badge"
                         >
-                          <circle r="4.6" fill="#FBBF24" stroke="#FFFFFF" strokeWidth="1.4" />
+                          {isActiveStroke && !strokeDone && (
+                            <circle r="6.5" fill="#F59E0B" opacity="0.24" />
+                          )}
+                          <circle
+                            r={isActiveStroke ? 4.8 : 4.2}
+                            fill={strokeDone ? '#22C55E' : isActiveStroke ? '#FBBF24' : '#FDE68A'}
+                            stroke="#FFFFFF"
+                            strokeWidth="1.4"
+                          />
                           <text
                             y="1.7"
                             textAnchor="middle"
-                            fontSize="4.8"
+                            fontSize="4.6"
                             fontWeight="bold"
-                            fill="#78350F"
+                            fill={strokeDone ? '#FFFFFF' : '#78350F'}
                           >
-                            {traceDef.strokes.length > 1 ? String(idx + 1) : '★'}
+                            {strokeDone
+                              ? '✓'
+                              : traceDef.strokes.length > 1
+                                ? String(idx + 1)
+                                : '★'}
                           </text>
                         </g>
                       </g>
@@ -709,10 +890,25 @@ export function NumberTraceScreen({
               </svg>
             </div>
 
-            {/* Right side: Trace Progress, Feedback & Animated Next */}
-            <div className="flex flex-col items-stretch gap-2.5 w-full max-w-[270px]">
-              <div className="w-full rounded-2xl bg-[#FDF2F8] border-2 border-[#FBCFE8] px-3.5 py-2.5">
-                <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-display font-bold text-[#9D174D] mb-1.5">
+            {/* Right side: Trace Progress, Visual Feedback & Animated Next */}
+            <div className="flex flex-col items-stretch gap-2 w-full max-w-[270px]">
+              {feedback && (
+                <div
+                  data-testid="trace-feedback-banner"
+                  className={`rounded-2xl px-3 py-2 text-xs sm:text-sm font-display font-bold border-2 text-center ${
+                    status === 'success'
+                      ? 'bg-[#DCFCE7] text-[#15803D] border-[#86EFAC]'
+                      : mood === 'hint'
+                        ? 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]'
+                        : 'bg-[#FDF2F8] text-[#9D174D] border-[#FBCFE8]'
+                  }`}
+                >
+                  {feedback}
+                </div>
+              )}
+
+              <div className="w-full rounded-2xl bg-[#FDF2F8] border-2 border-[#FBCFE8] px-3.5 py-2">
+                <div className="flex items-center justify-between gap-2 text-xs sm:text-sm font-display font-bold text-[#9D174D] mb-1">
                   <span>Tracing Progress</span>
                   <span className="tabular-nums shrink-0">
                     {status === 'success' ? '100%' : `${pct}%`}
