@@ -5,12 +5,14 @@ import {
   ActivityDifficulty,
   CountingRound,
   generateCountingRound,
+  getHintPhaseByWeights,
   numberWord,
   pickOne,
   pluralizeItem,
   ROUND_LENGTH,
   ROUND_TROPHY_BONUS,
 } from '../game/mathLogic';
+import { useVoiceHintSync } from '../hooks/useVoiceHintSync';
 import {
   CollectibleItemSvg,
   StarIcon,
@@ -90,12 +92,25 @@ export function CountingBasketScreen({
   const [showFinale, setShowFinale] = useState(false);
   const [earnedStickers, setEarnedStickers] = useState<string[]>([]);
   const [earnedBadges, setEarnedBadges] = useState<string[]>([]);
+  const [hintMode, setHintMode] = useState<'add' | 'remove' | 'check' | null>(null);
+  const hintSync = useVoiceHintSync();
 
   const basketRef = useRef<HTMLDivElement | null>(null);
   const hasIntroRef = useRef(false);
   const basketItems = tokens.filter((t) => t.inBasket);
   const outsideItems = tokens.filter((t) => !t.inBasket);
   const countInBasket = basketItems.length;
+  const basketHintPhase = getHintPhaseByWeights(
+    hintSync.progress ?? -1,
+    hintMode === 'check' ? [0.4, 0.6] : [0.34, 0.66],
+    hintSync.isActive && hintMode !== null
+  );
+  const activeHintTarget =
+    basketHintPhase === 0
+      ? 'count'
+      : basketHintPhase === 1
+        ? hintMode
+        : 'none';
 
   useEffect(() => {
     setDifficulty(initialDifficulty);
@@ -112,6 +127,8 @@ export function CountingBasketScreen({
   }, [round]);
 
   const startFreshSeries = (nextDiff = difficulty) => {
+    hintSync.clearHint();
+    setHintMode(null);
     const next = generateCountingRound(nextDiff);
     setDifficulty(nextDiff);
     onChangeDifficulty(nextDiff);
@@ -136,6 +153,8 @@ export function CountingBasketScreen({
   };
 
   const startNextRound = () => {
+    hintSync.clearHint();
+    setHintMode(null);
     if (completed >= ROUND_LENGTH) {
       setShowFinale(true);
       return;
@@ -159,6 +178,8 @@ export function CountingBasketScreen({
 
   const toggleTokenInBasket = (id: number, forceIn?: boolean) => {
     if (status === 'success') return;
+    hintSync.clearHint();
+    setHintMode(null);
     setTokens((prev) => {
       const targetToken = prev.find((t) => t.id === id);
       if (!targetToken) return prev;
@@ -249,10 +270,15 @@ export function CountingBasketScreen({
   };
 
   const handleHint = () => {
+    if (status === 'success') return;
+    const diff = round.target - countInBasket;
+    const mode: 'add' | 'remove' | 'check' =
+      diff === 0 ? 'check' : diff > 0 ? 'add' : 'remove';
     const hint = buildStepHint();
+    setHintMode(mode);
     setMood('hint');
     setFeedbackMsg(hint);
-    speakText(hint, true);
+    hintSync.playHint(hint);
   };
 
   const handleCheckBasket = () => {
@@ -262,6 +288,8 @@ export function CountingBasketScreen({
     }
 
     if (countInBasket === round.target) {
+      hintSync.clearHint();
+      setHintMode(null);
       playSuccessChimeSfx(soundEnabled);
       const praise = pickOne(PRAISE_PHRASES);
       setStatus('success');
@@ -299,14 +327,18 @@ export function CountingBasketScreen({
       playGentleRetrySfx(soundEnabled);
       setStatus('retry');
       setMood('encourage');
+      const diff = round.target - countInBasket;
+      setHintMode(diff === 0 ? 'check' : diff > 0 ? 'add' : 'remove');
       const hint = buildStepHint();
       setFeedbackMsg(hint);
-      speakFeedback('retry', voiceEnabled, { thenText: hint });
+      hintSync.playRetryWithHint(hint, voiceEnabled);
     }
   };
 
   const handleEmptyBasket = () => {
     if (status === 'success') return;
+    hintSync.clearHint();
+    setHintMode(null);
     playPopSfx(soundEnabled, -2);
     setTokens((prev) => prev.map((t) => ({ ...t, inBasket: false })));
     setStatus('playing');
@@ -389,7 +421,13 @@ export function CountingBasketScreen({
             <button
               type="button"
               onClick={handleHint}
-              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer"
+              disabled={status === 'success'}
+              data-testid="counting-hint-btn"
+              className={`toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display font-bold text-xs sm:text-sm border-2 ${
+                status === 'success'
+                  ? 'bg-[#F5F5F4] text-[#A8A29E] border-[#E7E5E4] opacity-60 cursor-not-allowed'
+                  : 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] cursor-pointer'
+              }`}
             >
               <Lightbulb className="w-4 h-4" />
               <span>Hint</span>
@@ -397,6 +435,7 @@ export function CountingBasketScreen({
             <button
               type="button"
               onClick={() => speakText(round.prompt, true)}
+              data-testid="counting-listen-btn"
               className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer"
             >
               <Volume2 className="w-4 h-4" strokeWidth={2.8} />
@@ -414,31 +453,45 @@ export function CountingBasketScreen({
             )}
           </div>
 
-          {/* Outside items tray */}
-          <div className="rounded-2xl sm:rounded-3xl bg-[#FFF6E8] border-2 border-dashed border-[#FDBA74] p-2.5 sm:p-4 min-h-[76px] sm:min-h-[104px] flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-            {outsideItems.length === 0 ? (
-              <p className="font-display font-semibold text-sm sm:text-base text-[#9A7B5C]">
-                All treats are in the basket!
-              </p>
-            ) : (
-              outsideItems.map((token) => (
-                <button
-                  key={token.id}
-                  type="button"
-                  onPointerDown={(e) => handlePointerDownItem(e, token)}
-                  aria-label={`Add ${pluralizeItem(round.item, 1)} ${token.id + 1} to basket`}
-                  className={`toy-btn w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-white border-2 border-[#FDE68A] shadow-[0_4px_0_#E5C69A] flex items-center justify-center cursor-grab active:cursor-grabbing touch-none ${
-                    dragging?.id === token.id ? 'opacity-35 scale-90' : ''
-                  }`}
-                >
-                  <CollectibleItemSvg
-                    kind={round.item}
-                    className="w-9 h-9 sm:w-12 sm:h-12 pointer-events-none"
-                  />
-                </button>
-              ))
-            )}
-          </div>
+          {/* Outside items tray (hidden after win for simplicity) */}
+          {status !== 'success' && (
+            <div
+              data-testid="counting-outside-tray"
+              data-hint-active={activeHintTarget}
+              className={`rounded-2xl sm:rounded-3xl border-2 border-dashed p-2.5 sm:p-4 min-h-[76px] sm:min-h-[104px] flex flex-wrap items-center justify-center gap-2 sm:gap-3 transition-all duration-200 ${
+                activeHintTarget === 'add'
+                  ? 'bg-[#FEF3C7] border-[#F59E0B] ring-4 ring-[#FDE047]/60'
+                  : 'bg-[#FFF6E8] border-[#FDBA74]'
+              }`}
+            >
+              {outsideItems.length === 0 ? (
+                <p className="font-display font-semibold text-sm sm:text-base text-[#9A7B5C]">
+                  All treats are in the basket!
+                </p>
+              ) : (
+                outsideItems.map((token) => (
+                  <button
+                    key={token.id}
+                    type="button"
+                    onPointerDown={(e) => handlePointerDownItem(e, token)}
+                    aria-label={`Add ${pluralizeItem(round.item, 1)} ${token.id + 1} to basket`}
+                    className={`toy-btn w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-white border-2 shadow-[0_4px_0_#E5C69A] flex items-center justify-center cursor-grab active:cursor-grabbing touch-none ${
+                      dragging?.id === token.id ? 'opacity-35 scale-90' : ''
+                    } ${
+                      activeHintTarget === 'add'
+                        ? 'border-[#F59E0B] anim-hint-bounce'
+                        : 'border-[#FDE68A]'
+                    }`}
+                  >
+                    <CollectibleItemSvg
+                      kind={round.item}
+                      className="w-9 h-9 sm:w-12 sm:h-12 pointer-events-none"
+                    />
+                  </button>
+                ))
+              )}
+            </div>
+          )}
 
           {/* Basket Drop Zone + Action */}
           <div className="flex flex-col md:flex-row items-center justify-center gap-3 sm:gap-8">
@@ -459,7 +512,9 @@ export function CountingBasketScreen({
                     type="button"
                     onPointerDown={(e) => handlePointerDownItem(e, token)}
                     aria-label={`Remove ${pluralizeItem(round.item, 1)} ${idx + 1} from basket`}
-                    className="relative w-10 h-10 sm:w-12 sm:h-12 hover:scale-110 transition-transform cursor-pointer touch-none anim-pop-in"
+                    className={`relative w-10 h-10 sm:w-12 sm:h-12 hover:scale-110 transition-transform cursor-pointer touch-none ${
+                      activeHintTarget === 'remove' ? 'anim-hint-bounce' : 'anim-pop-in'
+                    }`}
                   >
                     <CollectibleItemSvg
                       kind={round.item}
@@ -478,7 +533,11 @@ export function CountingBasketScreen({
               />
 
               <div
-                className="absolute bottom-4 sm:bottom-6 px-4 py-1 rounded-2xl bg-[#FFFDF8] border-3 border-[#78350F] shadow-sm flex items-center gap-1.5"
+                className={`absolute bottom-4 sm:bottom-6 px-4 py-1 rounded-2xl border-3 shadow-sm flex items-center gap-1.5 transition-all ${
+                  activeHintTarget === 'count'
+                    ? 'bg-[#FEF3C7] border-[#F59E0B] ring-4 ring-[#FDE047]/70 anim-hint-bounce'
+                    : 'bg-[#FFFDF8] border-[#78350F]'
+                }`}
                 data-testid="basket-count"
               >
                 <span className="font-display font-bold text-2xl sm:text-3xl text-[#92400E] tabular-nums">
@@ -511,10 +570,15 @@ export function CountingBasketScreen({
                 <button
                   type="button"
                   onClick={handleCheckBasket}
+                  data-testid="check-basket-btn"
                   className={`toy-btn w-full flex items-center justify-center gap-2 px-5 py-3 sm:py-3.5 rounded-3xl font-display font-bold text-xl sm:text-2xl text-white border-4 border-white cursor-pointer ${
                     countInBasket === round.target
                       ? 'bg-[#22C55E] shadow-[0_6px_0_#15803D]'
                       : 'bg-[#F97316] shadow-[0_6px_0_#C2410C]'
+                  } ${
+                    activeHintTarget === 'check'
+                      ? 'anim-hint-bounce ring-4 ring-[#FDE047]'
+                      : ''
                   }`}
                 >
                   <Check className="w-6 h-6" strokeWidth={3.5} />

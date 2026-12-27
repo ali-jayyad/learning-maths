@@ -9,6 +9,7 @@ import {
   ROUND_TROPHY_BONUS,
   TracingRound,
 } from '../game/mathLogic';
+import { useVoiceHintSync } from '../hooks/useVoiceHintSync';
 import {
   evaluateTraceProgress,
   getGhostAnimationCycleMs,
@@ -95,6 +96,8 @@ export function NumberTraceScreen({
   const svgRef = useRef<SVGSVGElement | null>(null);
   const drawingRef = useRef(false);
   const currentStrokeRef = useRef<TracePoint[]>([]);
+  const hintSync = useVoiceHintSync();
+  const isHintPulsing = hintSync.isActive && status !== 'success';
 
   const activeDigit = mode === 'quiz' ? round.target : practiceDigit;
   const activePrompt =
@@ -110,7 +113,7 @@ export function NumberTraceScreen({
   const shouldAutoGhost =
     stage === 'guided' && status === 'playing' && !hasDrawnSinceReset;
   const isGhostActive = (shouldAutoGhost || isManualDemo) && status === 'playing';
-  const showTeachingGuides = stage === 'guided' || isManualDemo;
+  const showTeachingGuides = stage === 'guided' || isManualDemo || isHintPulsing;
 
   const drawnStrokes = useMemo(
     () => (currentStroke.length > 0 ? [...strokes, currentStroke] : strokes),
@@ -221,6 +224,7 @@ export function NumberTraceScreen({
   };
 
   const resetCanvas = () => {
+    hintSync.clearHint();
     clearFinaleTimer();
     stopDemo();
     drawingRef.current = false;
@@ -259,6 +263,7 @@ export function NumberTraceScreen({
 
   const completeDigit = () => {
     if (status === 'success') return;
+    hintSync.clearHint();
     clearFinaleTimer();
     stopDemo();
     if (currentStrokeRef.current.length > 0) {
@@ -334,6 +339,7 @@ export function NumberTraceScreen({
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (status === 'success') return;
+    hintSync.clearHint();
     stopDemo();
     setHasDrawnSinceReset(true);
     const pt = toSvgCoords(e.clientX, e.clientY);
@@ -425,7 +431,7 @@ export function NumberTraceScreen({
     setMood('hint');
     setIsManualDemo(true);
     setFeedback(traceDef.hint);
-    speakText(traceDef.hint, true);
+    hintSync.playHint(traceDef.hint);
   };
 
   const bottomControls = (
@@ -612,12 +618,19 @@ export function NumberTraceScreen({
             <button
               type="button"
               onClick={() => {
-                speakText(traceDef.hint, true);
+                if (status === 'success') return;
                 setMood('hint');
                 setFeedback(traceDef.hint);
+                hintSync.playHint(traceDef.hint);
               }}
+              disabled={status === 'success'}
+              data-testid="trace-hint-btn"
               aria-label="Hint"
-              className="toy-btn flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-3 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-[10.5px] sm:text-sm border-2 border-[#FCD34D] shadow-[0_2px_0_#F59E0B] sm:shadow-[0_3px_0_#F59E0B] cursor-pointer whitespace-nowrap"
+              className={`toy-btn flex items-center justify-center gap-0.5 sm:gap-1 px-1 sm:px-3 py-1 sm:py-1.5 rounded-xl sm:rounded-2xl font-display font-bold text-[10.5px] sm:text-sm border-2 whitespace-nowrap ${
+                status === 'success'
+                  ? 'bg-[#F5F5F4] text-[#A8A29E] border-[#E7E5E4] opacity-60 cursor-not-allowed'
+                  : 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D] shadow-[0_2px_0_#F59E0B] sm:shadow-[0_3px_0_#F59E0B] cursor-pointer'
+              }`}
             >
               <Lightbulb className="w-3 h-3 sm:w-4 sm:h-4 shrink-0" strokeWidth={2.5} />
               <span>Hint</span>
@@ -724,13 +737,14 @@ export function NumberTraceScreen({
                 })}
                 {traceDef.strokes.map((st, idx) => {
                   const strokeDone = isStrokeFinished(idx);
+                  const isActiveHintStroke = isHintPulsing && idx === activeGuideStrokeIdx && !strokeDone;
                   return (
                     <path
                       key={`dots-${idx}`}
                       d={strokeToSvgPath(st)}
                       fill="none"
-                      stroke={strokeDone ? '#16A34A' : '#9CA3AF'}
-                      strokeWidth="1.6"
+                      stroke={strokeDone ? '#16A34A' : isActiveHintStroke ? '#D97706' : '#9CA3AF'}
+                      strokeWidth={isActiveHintStroke ? '2.4' : '1.6'}
                       strokeDasharray="0.8 4.2"
                       strokeLinecap="round"
                     />
@@ -842,29 +856,39 @@ export function NumberTraceScreen({
                         <g
                           transform={`translate(${sPt.x}, ${sPt.y})`}
                           data-testid="trace-start-badge"
+                          data-hint-highlighted={isHintPulsing && isActiveStroke && !strokeDone ? 'true' : 'false'}
                         >
-                          {isActiveStroke && !strokeDone && (
-                            <circle r="6.5" fill="#F59E0B" opacity="0.24" />
-                          )}
-                          <circle
-                            r={isActiveStroke ? 4.8 : 4.2}
-                            fill={strokeDone ? '#22C55E' : isActiveStroke ? '#FBBF24' : '#FDE68A'}
-                            stroke="#FFFFFF"
-                            strokeWidth="1.4"
-                          />
-                          <text
-                            y="1.7"
-                            textAnchor="middle"
-                            fontSize="4.6"
-                            fontWeight="bold"
-                            fill={strokeDone ? '#FFFFFF' : '#78350F'}
+                          <g
+                            style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
+                            className={isHintPulsing && isActiveStroke && !strokeDone ? 'anim-hint-bounce' : ''}
                           >
-                            {strokeDone
-                              ? '✓'
-                              : traceDef.strokes.length > 1
-                                ? String(idx + 1)
-                                : '★'}
-                          </text>
+                            {isActiveStroke && !strokeDone && (
+                              <circle
+                                r={isHintPulsing ? '8.5' : '6.5'}
+                                fill="#F59E0B"
+                                opacity={isHintPulsing ? '0.42' : '0.24'}
+                              />
+                            )}
+                            <circle
+                              r={isActiveStroke ? (isHintPulsing ? 5.6 : 4.8) : 4.2}
+                              fill={strokeDone ? '#22C55E' : isActiveStroke ? '#FBBF24' : '#FDE68A'}
+                              stroke="#FFFFFF"
+                              strokeWidth="1.4"
+                            />
+                            <text
+                              y="1.7"
+                              textAnchor="middle"
+                              fontSize="4.6"
+                              fontWeight="bold"
+                              fill={strokeDone ? '#FFFFFF' : '#78350F'}
+                            >
+                              {strokeDone
+                                ? '✓'
+                                : traceDef.strokes.length > 1
+                                  ? String(idx + 1)
+                                  : '★'}
+                            </text>
+                          </g>
                         </g>
                       </g>
                     );

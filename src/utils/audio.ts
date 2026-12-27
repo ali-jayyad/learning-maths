@@ -526,6 +526,8 @@ function speakWithWebSpeechFallback(
     }
     let settled = false;
     let safetyTimer: number | null = null;
+    const speakStartMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    let sawBoundary = false;
     const finish = (outcome: 'played' | 'failed' = 'played') => {
       if (settled) return;
       settled = true;
@@ -534,7 +536,9 @@ function speakWithWebSpeechFallback(
         safetyTimer = null;
       }
       if (seq === speakSeq) {
-        options?.onProgress?.(1);
+        if (outcome === 'played') {
+          options?.onProgress?.(1);
+        }
         setMusicDucked(false);
       }
       resolve(outcome);
@@ -554,11 +558,16 @@ function speakWithWebSpeechFallback(
         }
       };
       utterance.onboundary = (ev) => {
+        sawBoundary = true;
         if (seq === speakSeq && text.length > 0 && typeof ev.charIndex === 'number' && ev.charIndex > 0) {
           options?.onProgress?.(Math.min(0.95, Math.max(0.03, ev.charIndex / text.length)));
         }
       };
-      utterance.onend = () => finish('played');
+      utterance.onend = () => {
+        const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - speakStartMs;
+        const droppedSilently = !sawBoundary && text.trim().length > 10 && elapsed < 250;
+        finish(droppedSilently ? 'failed' : 'played');
+      };
       utterance.onerror = () => finish('failed');
       // Guard against browser SpeechSynthesis engines that drop onend/onerror silently
       const maxDurationMs = Math.max(2500, Math.min(12000, text.length * 95));

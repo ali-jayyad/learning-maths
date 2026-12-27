@@ -10,6 +10,8 @@ interface FingerHandsProps {
   onToggleFinger?: (index: number) => void;
   size?: 'md' | 'lg';
   showNumbers?: boolean;
+  /** Optional 0..9 finger index to bounce in place during voice hints */
+  highlightedFingerIndex?: number | null;
 }
 
 interface FingerDef {
@@ -164,6 +166,7 @@ function HandSvg({
   interactive,
   onToggleFinger,
   showNumbers,
+  highlightedFingerIndex = null,
 }: {
   side: 'left' | 'right';
   fingers: FingerDef[];
@@ -171,6 +174,7 @@ function HandSvg({
   interactive: boolean;
   onToggleFinger?: (index: number) => void;
   showNumbers: boolean;
+  highlightedFingerIndex?: number | null;
 }) {
   const palmFill = '#FFE2C2';
   const palmShade = '#F7CA9E';
@@ -293,6 +297,7 @@ function HandSvg({
             );
           }
 
+          const isHighlighted = highlightedFingerIndex === f.index;
           return (
             <g
               key={`up-${f.index}`}
@@ -301,16 +306,22 @@ function HandSvg({
                 transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
               }}
             >
-              {/* Soft outer sunny glow for raised finger clarity */}
-              <rect
-                x={x - 3}
-                y={y - 3}
-                width={f.width + 6}
-                height={f.lengthUp + 12}
-                rx={(f.width + 6) / 2}
-                fill="#FDE047"
-                opacity="0.4"
-              />
+              <g
+                data-testid={`finger-up-${f.index}`}
+                data-highlighted={isHighlighted ? 'true' : 'false'}
+                style={{ transformOrigin: `${f.baseCx}px ${f.baseY}px` }}
+                className={isHighlighted ? 'anim-finger-bounce' : ''}
+              >
+                {/* Soft outer sunny glow for raised finger clarity */}
+                <rect
+                  x={x - 3}
+                  y={y - 3}
+                  width={f.width + 6}
+                  height={f.lengthUp + 12}
+                  rx={(f.width + 6) / 2}
+                  fill={isHighlighted ? '#F59E0B' : '#FDE047'}
+                  opacity={isHighlighted ? '0.72' : '0.4'}
+                />
               {/* Main chubby finger */}
               <rect
                 x={x}
@@ -351,6 +362,7 @@ function HandSvg({
                 strokeLinecap="round"
                 opacity="0.6"
               />
+              </g>
             </g>
           );
         })}
@@ -466,24 +478,30 @@ function HandSvg({
             if (!isUp) return null;
             const pos = computeBubblePos(f);
             const ord = countUpTo(f.index);
+            const isHighlighted = highlightedFingerIndex === f.index;
             return (
               <g key={`badge-${f.index}`} transform={`translate(${pos.x}, ${pos.y})`}>
-                <circle
-                  r="14.5"
-                  fill={badgeFill}
-                  stroke="#FFFFFF"
-                  strokeWidth="3.2"
-                />
-                <text
-                  y="5.5"
-                  textAnchor="middle"
-                  fontSize="15"
-                  fontWeight="800"
-                  fill="#451A03"
-                  style={{ fontFamily: 'Fredoka, sans-serif' }}
+                <g
+                  style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
+                  className={isHighlighted ? 'anim-hint-bounce' : ''}
                 >
-                  {ord}
-                </text>
+                  <circle
+                    r={isHighlighted ? '17.5' : '14.5'}
+                    fill={isHighlighted ? '#F59E0B' : badgeFill}
+                    stroke="#FFFFFF"
+                    strokeWidth="3.2"
+                  />
+                  <text
+                    y="5.5"
+                    textAnchor="middle"
+                    fontSize={isHighlighted ? '17' : '15'}
+                    fontWeight="800"
+                    fill="#451A03"
+                    style={{ fontFamily: 'Fredoka, sans-serif' }}
+                  >
+                    {ord}
+                  </text>
+                </g>
               </g>
             );
           })}
@@ -522,6 +540,7 @@ export function FingerHands({
   onToggleFinger,
   size = 'lg',
   showNumbers = true,
+  highlightedFingerIndex = null,
 }: FingerHandsProps) {
   const mask: boolean[] =
     raisedMask && raisedMask.length === 10
@@ -530,6 +549,8 @@ export function FingerHands({
 
   return (
     <div
+      data-testid="finger-hands"
+      data-highlighted-finger={highlightedFingerIndex ?? 'none'}
       className={`flex items-end justify-center gap-0 sm:gap-8 mx-auto w-full ${
         size === 'md' ? 'max-w-[500px]' : 'max-w-[780px]'
       }`}
@@ -542,6 +563,7 @@ export function FingerHands({
           interactive={interactive}
           onToggleFinger={onToggleFinger}
           showNumbers={showNumbers}
+          highlightedFingerIndex={highlightedFingerIndex}
         />
       </div>
       <div className={size === 'md' ? 'w-1/2 max-w-[235px]' : 'w-1/2 max-w-[355px]'}>
@@ -552,6 +574,7 @@ export function FingerHands({
           interactive={interactive}
           onToggleFinger={onToggleFinger}
           showNumbers={showNumbers}
+          highlightedFingerIndex={highlightedFingerIndex}
         />
       </div>
     </div>

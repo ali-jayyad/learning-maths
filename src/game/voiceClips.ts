@@ -658,11 +658,20 @@ export function buildMissingVoicesMarkdown(savedIds: ReadonlySet<string> = BUNDL
     '- Styles: `sunny` (bright & warm), `playful` (upbeat & bouncy), `cozy` (gentle & calm)',
     '- Wait until all lines look right, then drop the `.mp3` files into `public/audio/voices/` and rebuild/restart so the offline manifest picks them up automatically.',
     '',
+  ];
+
+  if (groups.size === 0) {
+    lines.push('All voice clips in the catalog are saved on disk — no missing clips remain!');
+    lines.push('');
+    return lines.join('\n');
+  }
+
+  lines.push(
     '## Category Summary',
     '',
     '| Category | Missing Clips |',
-    '| :--- | ---: |',
-  ];
+    '| :--- | ---: |'
+  );
 
   for (const [cat, items] of groups.entries()) {
     lines.push(`| ${cat} | ${items.length} |`);

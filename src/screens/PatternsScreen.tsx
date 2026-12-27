@@ -4,12 +4,14 @@ import { ANIMALS, PRAISE_PHRASES, RETRY_PHRASES } from '../game/catalog';
 import {
   ActivityDifficulty,
   generatePatternRound,
+  getHintPhaseByWeights,
   PatternRound,
   pickOne,
   pluralizeItem,
   ROUND_LENGTH,
   ROUND_TROPHY_BONUS,
 } from '../game/mathLogic';
+import { useVoiceHintSync } from '../hooks/useVoiceHintSync';
 import { CollectibleItemSvg, StarIcon } from '../components/StorybookArt';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
 import { RoundProgressBar } from '../components/RoundProgressBar';
@@ -68,6 +70,19 @@ export function PatternsScreen({
   const [showFinale, setShowFinale] = useState(false);
   const [earnedStickers, setEarnedStickers] = useState<string[]>([]);
   const [earnedBadges, setEarnedBadges] = useState<string[]>([]);
+  const hintSync = useVoiceHintSync();
+  const patternWeights = [
+    0.2,
+    ...round.sequence.map(() => 0.115),
+    0.225,
+  ];
+  const patternHintPhase = getHintPhaseByWeights(
+    hintSync.progress ?? -1,
+    patternWeights,
+    hintSync.isActive
+  );
+  const activeHintIndex =
+    patternHintPhase !== null && patternHintPhase >= 1 ? patternHintPhase - 1 : -1;
 
   const hasIntroRef = useRef(false);
 
@@ -76,6 +91,7 @@ export function PatternsScreen({
   }, [initialDifficulty]);
 
   useEffect(() => {
+    hintSync.clearHint();
     if (!hasIntroRef.current) {
       hasIntroRef.current = true;
       speakGameIntro('patterns', round.prompt, voiceEnabled);
@@ -86,6 +102,7 @@ export function PatternsScreen({
   }, [round]);
 
   const startFreshSeries = (diff = difficulty) => {
+    hintSync.clearHint();
     setDifficulty(diff);
     onChangeDifficulty(diff);
     setStep(1);
@@ -101,6 +118,7 @@ export function PatternsScreen({
   };
 
   const advanceQuestion = () => {
+    hintSync.clearHint();
     if (completed >= ROUND_LENGTH) {
       setShowFinale(true);
       return;
@@ -117,6 +135,7 @@ export function PatternsScreen({
   const handlePick = (item: PatternRound['answer']) => {
     if (status === 'success') return;
     if (item === round.answer) {
+      hintSync.clearHint();
       playSuccessChimeSfx(soundEnabled);
       const praise = pickOne(PRAISE_PHRASES);
       setStatus('success');
@@ -149,61 +168,42 @@ export function PatternsScreen({
       setMood('encourage');
       setWrongChoice(item);
       setFeedback(round.hint);
-      speakFeedback('retry', voiceEnabled, { thenText: round.hint });
+      hintSync.playRetryWithHint(round.hint, voiceEnabled);
     }
   };
 
   const handleHint = () => {
+    if (status === 'success') return;
     setMood('hint');
     setFeedback(round.hint);
-    speakText(round.hint, true);
+    hintSync.playHint(round.hint);
   };
 
   const bottomControls = (
-    <>
-      <div className="flex items-center gap-1 bg-[#FFFBEB] p-1 rounded-xl border border-[#FDE68A]">
-        <button
-          type="button"
-          onClick={() => startFreshSeries('easy')}
-          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
-            difficulty === 'easy'
-              ? 'bg-[#D97706] text-white'
-              : 'text-[#92400E]'
-          }`}
-        >
-          Easy
-        </button>
-        <button
-          type="button"
-          onClick={() => startFreshSeries('medium')}
-          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
-            difficulty === 'medium'
-              ? 'bg-[#D97706] text-white'
-              : 'text-[#92400E]'
-          }`}
-        >
-          Tricky
-        </button>
-      </div>
-
+    <div className="flex items-center gap-1 bg-[#FFFBEB] p-1 rounded-xl border border-[#FDE68A]">
       <button
         type="button"
-        onClick={handleHint}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
+        onClick={() => startFreshSeries('easy')}
+        className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+          difficulty === 'easy'
+            ? 'bg-[#D97706] text-white'
+            : 'text-[#92400E]'
+        }`}
       >
-        <Lightbulb className="w-4 h-4" />
-        <span>Hint</span>
+        Easy
       </button>
-
       <button
         type="button"
-        onClick={() => speakText(round.hint, true)}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
+        onClick={() => startFreshSeries('medium')}
+        className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+          difficulty === 'medium'
+            ? 'bg-[#D97706] text-white'
+            : 'text-[#92400E]'
+        }`}
       >
-        <Volume2 className="w-4 h-4" />
-        <span>Read It</span>
+        Tricky
       </button>
-    </>
+    </div>
   );
 
   return (
@@ -239,30 +239,77 @@ export function PatternsScreen({
             </div>
           </div>
 
+          {/* Visible Action Toolbar */}
+          <div className="flex flex-wrap items-center gap-2 -mt-1">
+            <button
+              type="button"
+              onClick={handleHint}
+              disabled={status === 'success'}
+              data-testid="patterns-hint-btn"
+              className={`toy-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 whitespace-nowrap ${
+                status === 'success'
+                  ? 'bg-[#F5F5F4] text-[#A8A29E] border-[#E7E5E4] opacity-60 cursor-not-allowed'
+                  : 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_3px_0_#F59E0B] cursor-pointer'
+              }`}
+            >
+              <Lightbulb className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <span>Hint</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => speakText(round.prompt, true)}
+              data-testid="patterns-listen-btn"
+              className="toy-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] shadow-[0_3px_0_#38BDF8] cursor-pointer whitespace-nowrap"
+            >
+              <Volume2 className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <span>Listen</span>
+            </button>
+          </div>
+
           {/* Pattern Sequence Row */}
-          <div className="rounded-2xl sm:rounded-3xl bg-[#FFFBEB] border-2 border-[#FDE68A] p-3 sm:p-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3.5">
-            {round.sequence.map((item, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => {
-                  playPopSfx(soundEnabled, idx % 3);
-                  speakText(pluralizeItem(item, 1), voiceEnabled);
-                }}
-                aria-label={`Pattern item ${idx + 1}: ${pluralizeItem(item, 1)}`}
-                className="toy-btn w-12 h-12 sm:w-18 sm:h-18 rounded-2xl bg-white border-2 sm:border-3 border-[#FDE68A] shadow-[0_3px_0_#E5C69A] flex items-center justify-center cursor-pointer"
-              >
-                <CollectibleItemSvg kind={item} className="w-9 h-9 sm:w-13 sm:h-13" />
-              </button>
-            ))}
+          <div
+            data-testid="pattern-sequence"
+            data-hint-index={activeHintIndex}
+            className="rounded-2xl sm:rounded-3xl bg-[#FFFBEB] border-2 border-[#FDE68A] p-3 sm:p-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3.5"
+          >
+            {round.sequence.map((item, idx) => {
+              const isHighlighted = status !== 'success' && activeHintIndex === idx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    playPopSfx(soundEnabled, idx % 3);
+                    speakText(pluralizeItem(item, 1), voiceEnabled);
+                  }}
+                  data-testid={`pattern-tile-${idx}`}
+                  data-hint-highlighted={isHighlighted ? 'true' : 'false'}
+                  aria-label={`Pattern item ${idx + 1}: ${pluralizeItem(item, 1)}`}
+                  className={`toy-btn w-12 h-12 sm:w-18 sm:h-18 rounded-2xl border-2 sm:border-3 flex items-center justify-center cursor-pointer transition-all ${
+                    isHighlighted
+                      ? 'bg-[#FEF3C7] border-[#F59E0B] ring-4 ring-[#FDE047] shadow-[0_4px_0_#D97706] anim-hint-bounce z-10'
+                      : 'bg-white border-[#FDE68A] shadow-[0_3px_0_#E5C69A]'
+                  }`}
+                >
+                  <CollectibleItemSvg kind={item} className="w-9 h-9 sm:w-13 sm:h-13" />
+                </button>
+              );
+            })}
 
             {/* Target Mystery Slot */}
             <div
               data-testid="pattern-slot"
+              data-hint-highlighted={
+                status !== 'success' && activeHintIndex === round.sequence.length
+                  ? 'true'
+                  : 'false'
+              }
               className={`w-13 h-13 sm:w-20 sm:h-20 rounded-2xl border-4 flex items-center justify-center transition-all ${
                 status === 'success'
                   ? 'bg-[#DCFCE7] border-[#22C55E] scale-105'
-                  : 'bg-[#FEF3C7] border-dashed border-[#D97706]'
+                  : activeHintIndex === round.sequence.length
+                    ? 'bg-[#FEF3C7] border-dashed border-[#D97706] ring-4 ring-[#FDE047] anim-hint-bounce'
+                    : 'bg-[#FEF3C7] border-dashed border-[#D97706]'
               }`}
             >
               {status === 'success' ? (
@@ -279,30 +326,33 @@ export function PatternsScreen({
           {/* 3 Giant Item Choices */}
           <div className="flex flex-col items-center gap-3">
             <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
-              {round.choices.map((item) => {
-                const isWinner = status === 'success' && item === round.answer;
-                const isWrong = wrongChoice === item;
-                return (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => handlePick(item)}
-                    aria-label={`Choose ${pluralizeItem(item, 1)}`}
-                    className={`toy-btn w-24 h-24 sm:w-30 sm:h-30 rounded-3xl border-4 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                      isWinner
-                        ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_6px_0_#15803D] scale-105'
-                        : isWrong
-                          ? 'bg-[#FEF3C7] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
-                          : 'bg-white border-[#F59E0B] shadow-[0_6px_0_#D97706]'
-                    }`}
-                  >
-                    <CollectibleItemSvg kind={item} className="w-14 h-14 sm:w-17 sm:h-17" />
-                    <span className="font-display font-bold text-xs sm:text-sm text-[#3A2514] capitalize">
-                      {pluralizeItem(item, 1)}
-                    </span>
-                  </button>
-                );
-              })}
+              {round.choices
+                .filter((item) => status !== 'success' || item === round.answer)
+                .map((item) => {
+                  const isWinner = status === 'success' && item === round.answer;
+                  const isWrong = wrongChoice === item;
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => handlePick(item)}
+                      data-testid={`pattern-choice-${item}`}
+                      aria-label={`Choose ${pluralizeItem(item, 1)}`}
+                      className={`toy-btn w-24 h-24 sm:w-30 sm:h-30 rounded-3xl border-4 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                        isWinner
+                          ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_6px_0_#15803D] scale-105 anim-pop-in'
+                          : isWrong
+                            ? 'bg-[#FEF3C7] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
+                            : 'bg-white border-[#F59E0B] shadow-[0_6px_0_#D97706]'
+                      }`}
+                    >
+                      <CollectibleItemSvg kind={item} className="w-14 h-14 sm:w-17 sm:h-17" />
+                      <span className="font-display font-bold text-xs sm:text-sm text-[#3A2514] capitalize">
+                        {pluralizeItem(item, 1)}
+                      </span>
+                    </button>
+                  );
+                })}
             </div>
 
             {status !== 'success' && feedback && (

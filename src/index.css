@@ -289,6 +289,50 @@
   animation: clockHandBounce 760ms cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
 }
 
+@keyframes hintBounceInplace {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  28% {
+    transform: scale(1.16);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+  72% {
+    transform: scale(1.14);
+  }
+}
+
+.anim-hint-bounce {
+  animation: hintBounceInplace 720ms cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.anim-hint-bounce-soft {
+  animation: hintBounceInplace 860ms cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+@keyframes fingerBounceInplace {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  30% {
+    transform: scale(1.18, 1.12);
+  }
+  60% {
+    transform: scale(0.97, 0.99);
+  }
+  80% {
+    transform: scale(1.12, 1.08);
+  }
+}
+
+.anim-finger-bounce {
+  animation: fingerBounceInplace 680ms cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
 .confetti-piece {
   animation: confettiFall var(--dur, 1.8s) cubic-bezier(0.22, 0.61, 0.36, 1)
     forwards;
@@ -307,6 +351,9 @@
   .anim-sway,
   .anim-next-bounce,
   .anim-clock-hand-bounce,
+  .anim-hint-bounce,
+  .anim-hint-bounce-soft,
+  .anim-finger-bounce,
   .confetti-piece {
     animation: none !important;
   }

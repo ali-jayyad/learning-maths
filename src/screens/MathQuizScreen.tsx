@@ -5,12 +5,14 @@ import {
   ActivityDifficulty,
   generateAdditionRound,
   generateSubtractionRound,
+  getHintPhaseByWeights,
   MathEquationRound,
   numberWord,
   pickOne,
   ROUND_LENGTH,
   ROUND_TROPHY_BONUS,
 } from '../game/mathLogic';
+import { useVoiceHintSync } from '../hooks/useVoiceHintSync';
 import { CollectibleItemSvg, StarIcon } from '../components/StorybookArt';
 import { FingerHands } from '../components/FingerHands';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
@@ -82,6 +84,30 @@ export function MathQuizScreen({
   const [showFinale, setShowFinale] = useState(false);
   const [earnedStickers, setEarnedStickers] = useState<string[]>([]);
   const [earnedBadges, setEarnedBadges] = useState<string[]>([]);
+  const hintSync = useVoiceHintSync();
+
+  const addHintPhase =
+    operation === 'add'
+      ? getHintPhaseByWeights(hintSync.progress ?? -1, [0.46, 0.54], hintSync.isActive)
+      : null;
+  const subHintPhase =
+    operation === 'sub'
+      ? getHintPhaseByWeights(hintSync.progress ?? -1, [0.3, 0.34, 0.36], hintSync.isActive)
+      : null;
+  const activeHintGroup =
+    operation === 'add'
+      ? addHintPhase === 0
+        ? 'group-a'
+        : addHintPhase === 1
+          ? 'group-b'
+          : 'none'
+      : subHintPhase === 0
+        ? 'all'
+        : subHintPhase === 1
+          ? 'taken'
+          : subHintPhase === 2
+            ? 'remaining'
+            : 'none';
 
   const animal = operation === 'add' ? ANIMALS.milo : ANIMALS.oliver;
   const theme =
@@ -106,6 +132,7 @@ export function MathQuizScreen({
         };
 
   const startFreshSeries = (diff = difficulty, notify = true) => {
+    hintSync.clearHint();
     const next =
       operation === 'add'
         ? generateAdditionRound(diff)
@@ -135,6 +162,7 @@ export function MathQuizScreen({
   }, [operation, initialDifficulty]);
 
   useEffect(() => {
+    hintSync.clearHint();
     setHelperFingerMask(Array.from({ length: 10 }, (_, i) => i < round.a));
     if (!hasIntroRef.current) {
       hasIntroRef.current = true;
@@ -150,6 +178,7 @@ export function MathQuizScreen({
   }, [round]);
 
   const startNextRound = () => {
+    hintSync.clearHint();
     if (completed >= ROUND_LENGTH) {
       setShowFinale(true);
       return;
@@ -186,16 +215,18 @@ export function MathQuizScreen({
       : `Start with ${round.a}. ${round.b} are faded out. Count the bright ones left!`;
 
   const handleHint = () => {
+    if (status === 'success') return;
     const hint = buildHint();
     setMood('hint');
     setShowFingers(true);
     setFeedback(hint);
-    speakText(hint, true);
+    hintSync.playHint(hint);
   };
 
   const handlePickAnswer = (choice: number) => {
     if (status === 'success') return;
     if (choice === round.answer) {
+      hintSync.clearHint();
       playSuccessChimeSfx(soundEnabled);
       const praise = pickOne(PRAISE_PHRASES);
       setStatus('success');
@@ -238,7 +269,7 @@ export function MathQuizScreen({
       setWrongChoice(choice);
       const hint = buildHint();
       setFeedback(hint);
-      speakFeedback('retry', voiceEnabled, { thenText: hint });
+      hintSync.playRetryWithHint(hint, voiceEnabled);
     }
   };
 
@@ -320,7 +351,13 @@ export function MathQuizScreen({
             <button
               type="button"
               onClick={handleHint}
-              className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer"
+              disabled={status === 'success'}
+              data-testid="math-hint-btn"
+              className={`toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-display font-bold text-xs sm:text-sm border-2 ${
+                status === 'success'
+                  ? 'bg-[#F5F5F4] text-[#A8A29E] border-[#E7E5E4] opacity-60 cursor-not-allowed'
+                  : 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] cursor-pointer'
+              }`}
             >
               <Lightbulb className="w-4 h-4" />
               <span>Hint</span>
@@ -340,21 +377,31 @@ export function MathQuizScreen({
             <button
               type="button"
               onClick={() => speakText(round.story, true)}
+              data-testid="math-listen-btn"
               className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer"
             >
               <Volume2 className="w-4 h-4" strokeWidth={2.8} />
-              <span>Hear Story</span>
+              <span>Listen</span>
             </button>
           </div>
 
           {/* Visual Groups Stage */}
           <div
+            data-testid="math-visual-stage"
+            data-hint-active={activeHintGroup}
             className="rounded-2xl sm:rounded-3xl border-2 p-3 sm:p-4 flex flex-col items-center gap-2.5 sm:gap-3"
             style={{ backgroundColor: theme.softBg, borderColor: theme.border }}
           >
             {operation === 'add' ? (
               <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-5">
-                <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-2 sm:p-2.5 rounded-2xl bg-white/85 border-2 border-white shadow-sm min-w-[86px]">
+                <div
+                  data-testid="math-group-a"
+                  className={`flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-2 sm:p-2.5 rounded-2xl border-2 shadow-sm min-w-[86px] transition-all duration-200 ${
+                    addHintPhase === 0
+                      ? 'bg-[#FEF3C7] border-[#F59E0B] anim-hint-bounce ring-4 ring-[#FDE047]/70'
+                      : 'bg-white/85 border-white'
+                  }`}
+                >
                   {Array.from({ length: round.a }).map((_, i) => {
                     const tappedIdx = tappedIndices.indexOf(i);
                     return (
@@ -383,7 +430,14 @@ export function MathQuizScreen({
                   +
                 </span>
 
-                <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-2 sm:p-2.5 rounded-2xl bg-white/85 border-2 border-white shadow-sm min-w-[86px]">
+                <div
+                  data-testid="math-group-b"
+                  className={`flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 p-2 sm:p-2.5 rounded-2xl border-2 shadow-sm min-w-[86px] transition-all duration-200 ${
+                    addHintPhase === 1
+                      ? 'bg-[#FEF3C7] border-[#F59E0B] anim-hint-bounce ring-4 ring-[#FDE047]/70'
+                      : 'bg-white/85 border-white'
+                  }`}
+                >
                   {Array.from({ length: round.b }).map((_, i) => {
                     const globalIdx = round.a + i;
                     const tappedIdx = tappedIndices.indexOf(globalIdx);
@@ -411,12 +465,17 @@ export function MathQuizScreen({
                 {Array.from({ length: round.a }).map((_, i) => {
                   const isTaken = i >= round.answer;
                   const tappedIdx = tappedIndices.indexOf(i);
+                  const shouldBounce =
+                    subHintPhase === 0 ||
+                    (subHintPhase === 1 && isTaken) ||
+                    (subHintPhase === 2 && !isTaken);
                   return (
                     <button
                       key={`sub-${i}`}
                       type="button"
                       disabled={isTaken}
                       onClick={() => handleTapVisualItem(i)}
+                      data-hint-bounce={shouldBounce ? 'true' : 'false'}
                       aria-label={
                         isTaken
                           ? `Taken away item ${i + 1}`
@@ -424,8 +483,12 @@ export function MathQuizScreen({
                       }
                       className={`relative w-11 h-11 sm:w-14 sm:h-14 transition-all ${
                         isTaken
-                          ? 'opacity-30 grayscale scale-90 cursor-default'
-                          : 'hover:scale-110 cursor-pointer'
+                          ? shouldBounce
+                            ? 'opacity-70 grayscale scale-95 cursor-default anim-hint-bounce'
+                            : 'opacity-30 grayscale scale-90 cursor-default'
+                          : shouldBounce
+                            ? 'hover:scale-110 cursor-pointer anim-hint-bounce rounded-xl ring-3 ring-[#F59E0B]/80 bg-[#FEF3C7]/60'
+                            : 'hover:scale-110 cursor-pointer'
                       }`}
                     >
                       <CollectibleItemSvg kind={round.item} className="w-full h-full" />
@@ -509,36 +572,39 @@ export function MathQuizScreen({
           {/* 3 Giant Answer Buttons */}
           <div className="flex flex-col items-center gap-2.5 sm:gap-3">
             <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
-              {round.choices.map((choice) => {
-                const isWinner = status === 'success' && choice === round.answer;
-                const isWrong = wrongChoice === choice;
-                return (
-                  <button
-                    key={choice}
-                    type="button"
-                    onClick={() => handlePickAnswer(choice)}
-                    style={
-                      isWinner
-                        ? undefined
-                        : isWrong
+              {round.choices
+                .filter((choice) => status !== 'success' || choice === round.answer)
+                .map((choice) => {
+                  const isWinner = status === 'success' && choice === round.answer;
+                  const isWrong = wrongChoice === choice;
+                  return (
+                    <button
+                      key={choice}
+                      type="button"
+                      onClick={() => handlePickAnswer(choice)}
+                      data-testid={`math-choice-${choice}`}
+                      style={
+                        isWinner
                           ? undefined
-                          : {
-                              backgroundColor: theme.accent,
-                              boxShadow: `0 6px 0 ${theme.accentDark}`,
-                            }
-                    }
-                    className={`toy-btn w-20 h-20 sm:w-24 sm:h-24 rounded-3xl font-display font-bold text-3xl sm:text-4xl tabular-nums border-4 border-white cursor-pointer ${
-                      isWinner
-                        ? 'bg-[#22C55E] text-white shadow-[0_6px_0_#15803D] scale-105'
-                        : isWrong
-                          ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
-                          : 'text-white'
-                    }`}
-                  >
-                    {choice}
-                  </button>
-                );
-              })}
+                          : isWrong
+                            ? undefined
+                            : {
+                                backgroundColor: theme.accent,
+                                boxShadow: `0 6px 0 ${theme.accentDark}`,
+                              }
+                      }
+                      className={`toy-btn w-20 h-20 sm:w-24 sm:h-24 rounded-3xl font-display font-bold text-3xl sm:text-4xl tabular-nums border-4 border-white cursor-pointer ${
+                        isWinner
+                          ? 'bg-[#22C55E] text-white shadow-[0_6px_0_#15803D] scale-105 anim-pop-in'
+                          : isWrong
+                            ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
+                            : 'text-white'
+                      }`}
+                    >
+                      {choice}
+                    </button>
+                  );
+                })}
             </div>
 
             {status !== 'success' && feedback && (

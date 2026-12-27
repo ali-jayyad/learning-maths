@@ -10,6 +10,7 @@ import {
   ROUND_LENGTH,
   ROUND_TROPHY_BONUS,
 } from '../game/mathLogic';
+import { useVoiceHintSync } from '../hooks/useVoiceHintSync';
 import { StarIcon } from '../components/StorybookArt';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
 import { RoundProgressBar } from '../components/RoundProgressBar';
@@ -70,6 +71,10 @@ export function OrderScreen({
   const [showFinale, setShowFinale] = useState(false);
   const [earnedStickers, setEarnedStickers] = useState<string[]>([]);
   const [earnedBadges, setEarnedBadges] = useState<string[]>([]);
+  const hintSync = useVoiceHintSync();
+  const nextExpected = round.numbers[placed.length] ?? null;
+  const isHintingNext =
+    hintSync.isActive && status !== 'success' && nextExpected !== null;
 
   const hasIntroRef = useRef(false);
 
@@ -78,6 +83,7 @@ export function OrderScreen({
   }, [initialDifficulty]);
 
   useEffect(() => {
+    hintSync.clearHint();
     if (!hasIntroRef.current) {
       hasIntroRef.current = true;
       speakGameIntro('order', round.prompt, voiceEnabled);
@@ -88,6 +94,7 @@ export function OrderScreen({
   }, [round]);
 
   const startFreshSeries = (diff = difficulty) => {
+    hintSync.clearHint();
     setDifficulty(diff);
     onChangeDifficulty(diff);
     setStep(1);
@@ -104,6 +111,7 @@ export function OrderScreen({
   };
 
   const advanceQuestion = () => {
+    hintSync.clearHint();
     if (completed >= ROUND_LENGTH) {
       setShowFinale(true);
       return;
@@ -123,6 +131,7 @@ export function OrderScreen({
     const expected = round.numbers[placed.length];
 
     if (num === expected) {
+      hintSync.clearHint();
       const nextPlaced = [...placed, num];
       setPlaced(nextPlaced);
       setWrongNum(null);
@@ -165,16 +174,17 @@ export function OrderScreen({
       setWrongNum(num);
       const hint = `Look for the smallest number left: ${expected}!`;
       setFeedback(hint);
-      speakFeedback('retry', voiceEnabled, { thenText: hint });
+      hintSync.playRetryWithHint(hint, voiceEnabled);
     }
   };
 
   const handleHint = () => {
-    const nextExpected = round.numbers[placed.length];
-    const hint = `Next smallest number is ${nextExpected}!`;
+    if (status === 'success') return;
+    const expected = round.numbers[placed.length];
+    const hint = `Next smallest number is ${expected}!`;
     setMood('hint');
     setFeedback(hint);
-    speakText(hint, true);
+    hintSync.playHint(hint);
   };
 
   const bottomControls = (
@@ -204,28 +214,11 @@ export function OrderScreen({
         </button>
       </div>
 
-      <button
-        type="button"
-        onClick={handleHint}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
-      >
-        <Lightbulb className="w-4 h-4" />
-        <span>Hint</span>
-      </button>
-
-      <button
-        type="button"
-        onClick={() => speakText(round.prompt, true)}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
-      >
-        <Volume2 className="w-4 h-4" />
-        <span>Listen</span>
-      </button>
-
       {placed.length > 0 && status !== 'success' && (
         <button
           type="button"
           onClick={() => {
+            hintSync.clearHint();
             playPopSfx(soundEnabled, -1);
             setPlaced([]);
             setWrongNum(null);
@@ -272,17 +265,49 @@ export function OrderScreen({
             </div>
           </div>
 
+          {/* Visible Action Toolbar */}
+          <div className="flex flex-wrap items-center gap-2 -mt-1">
+            <button
+              type="button"
+              onClick={handleHint}
+              disabled={status === 'success'}
+              data-testid="order-hint-btn"
+              className={`toy-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 whitespace-nowrap ${
+                status === 'success'
+                  ? 'bg-[#F5F5F4] text-[#A8A29E] border-[#E7E5E4] opacity-60 cursor-not-allowed'
+                  : 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_3px_0_#F59E0B] cursor-pointer'
+              }`}
+            >
+              <Lightbulb className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <span>Hint</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => speakText(round.prompt, true)}
+              data-testid="order-listen-btn"
+              className="toy-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] shadow-[0_3px_0_#38BDF8] cursor-pointer whitespace-nowrap"
+            >
+              <Volume2 className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <span>Listen</span>
+            </button>
+          </div>
+
           {/* Stepping Stone Bridge Slots */}
           <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-b from-[#E0F2FE] to-[#BAE6FD] border-3 border-[#7DD3FC] p-3.5 sm:p-6 flex flex-wrap items-center justify-center gap-2.5 sm:gap-5">
             {round.numbers.map((_, idx) => {
               const val = placed[idx];
+              const isTargetSlot = isHintingNext && idx === placed.length;
               return (
                 <div
                   key={idx}
+                  data-testid={`order-slot-${idx}`}
+                  data-hint-highlighted={isTargetSlot ? 'true' : 'false'}
                   className={`w-16 h-16 sm:w-22 sm:h-22 rounded-full border-4 flex items-center justify-center transition-all ${
                     val !== undefined
                       ? 'bg-[#DCFCE7] border-[#22C55E] shadow-[0_5px_0_#15803D] anim-pop-in'
-                      : 'bg-white/75 border-dashed border-[#0284C7]'
+                      : isTargetSlot
+                        ? 'bg-[#FEF3C7] border-dashed border-[#D97706] ring-4 ring-[#FDE047] anim-hint-bounce'
+                        : 'bg-white/75 border-dashed border-[#0284C7]'
                   }`}
                 >
                   {val !== undefined ? (
@@ -299,32 +324,42 @@ export function OrderScreen({
             })}
           </div>
 
-          {/* Shuffled Stones Tray */}
+          {/* Shuffled Stones Tray (hidden on win so only completed bridge + Next remain) */}
           <div className="flex flex-col items-center gap-3">
-            <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
-              {round.shuffled.map((num) => {
-                const used = placed.includes(num);
-                const isWrong = wrongNum === num;
-                return (
-                  <button
-                    key={num}
-                    type="button"
-                    disabled={used}
-                    onClick={() => handleTapStone(num)}
-                    aria-label={`Number stone ${num}`}
-                    className={`toy-btn w-18 h-18 sm:w-24 sm:h-24 rounded-3xl font-display font-bold text-3xl sm:text-4xl tabular-nums border-4 cursor-pointer transition-all ${
-                      used
-                        ? 'bg-[#E5E7EB] text-[#9CA3AF] border-[#D1D5DB] opacity-35 scale-90 cursor-default'
-                        : isWrong
-                          ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
-                          : 'bg-[#4F46E5] text-white border-white shadow-[0_6px_0_#3730A3]'
-                    }`}
-                  >
-                    {num}
-                  </button>
-                );
-              })}
-            </div>
+            {status !== 'success' && (
+              <div
+                data-testid="order-stones-tray"
+                className="flex flex-wrap items-center justify-center gap-3 sm:gap-5"
+              >
+                {round.shuffled.map((num) => {
+                  const used = placed.includes(num);
+                  const isWrong = wrongNum === num;
+                  const isHintStone = isHintingNext && num === nextExpected;
+                  return (
+                    <button
+                      key={num}
+                      type="button"
+                      disabled={used}
+                      onClick={() => handleTapStone(num)}
+                      data-testid={`order-stone-${num}`}
+                      data-hint-highlighted={isHintStone ? 'true' : 'false'}
+                      aria-label={`Number stone ${num}`}
+                      className={`toy-btn w-18 h-18 sm:w-24 sm:h-24 rounded-3xl font-display font-bold text-3xl sm:text-4xl tabular-nums border-4 cursor-pointer transition-all ${
+                        used
+                          ? 'bg-[#E5E7EB] text-[#9CA3AF] border-[#D1D5DB] opacity-35 scale-90 cursor-default'
+                          : isHintStone
+                            ? 'bg-[#F59E0B] text-white border-white shadow-[0_6px_0_#B45309] ring-4 ring-[#FDE047] anim-hint-bounce'
+                            : isWrong
+                              ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
+                              : 'bg-[#4F46E5] text-white border-white shadow-[0_6px_0_#3730A3]'
+                      }`}
+                    >
+                      {num}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             {status !== 'success' && feedback && (
               <div

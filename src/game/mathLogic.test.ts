@@ -250,11 +250,14 @@ test('parseStoredProgress handles invalid JSON safely and migrates old saves cle
 import {
   buildClockHint,
   estimateClockHintDurationMs,
+  estimateHintDurationMs,
   formatClockDigital,
   formatClockSpeech,
   generateClockRound,
   generateTracingRound,
   getClockHintActiveHand,
+  getHintPhaseByWeights,
+  getHintPhaseIndex,
 } from './mathLogic';
 import {
   computeTraceCoverage,
@@ -332,6 +335,25 @@ test('clock helpers format speech/digital labels and generate valid distinct cho
 
   assert.ok(estimateClockHintDurationMs(buildClockHint(3, 0)) >= 6800);
   assert.ok(estimateClockHintDurationMs(buildClockHint(4, 45)) <= 9600);
+});
+
+test('generic voice hint duration and phase helpers map progress cleanly across all games', () => {
+  assert.ok(estimateHintDurationMs('Hi!') >= 2600);
+  assert.ok(estimateHintDurationMs('A'.repeat(400)) <= 9600);
+
+  assert.equal(getHintPhaseIndex(0.1, 3, false), null);
+  assert.equal(getHintPhaseIndex(-0.1, 3, true), null);
+  assert.equal(getHintPhaseIndex(1, 3, true), null);
+  assert.equal(getHintPhaseIndex(0, 3, true), 0);
+  assert.equal(getHintPhaseIndex(0.5, 3, true), 1);
+  assert.equal(getHintPhaseIndex(0.95, 3, true), 2);
+  assert.equal(getHintPhaseIndex(0.5, 0, true), null);
+
+  assert.equal(getHintPhaseByWeights(0.2, [0.3, 0.34, 0.36], true), 0);
+  assert.equal(getHintPhaseByWeights(0.5, [0.3, 0.34, 0.36], true), 1);
+  assert.equal(getHintPhaseByWeights(0.9, [0.3, 0.34, 0.36], true), 2);
+  assert.equal(getHintPhaseByWeights(0.5, [1, 2, 1], false), null);
+  assert.equal(getHintPhaseByWeights(0.5, [], true), null);
 });
 
 test('number tracing paths exist for 1..10 and compute accurate coverage', () => {

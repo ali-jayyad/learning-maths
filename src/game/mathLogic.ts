@@ -596,6 +596,41 @@ export function estimateClockHintDurationMs(hintText: string): number {
   return Math.max(6800, Math.min(9600, Math.round(hintText.length * 88)));
 }
 
+export function estimateHintDurationMs(hintText: string): number {
+  const len = Math.max(12, hintText.trim().length);
+  return Math.max(2600, Math.min(9600, Math.round(len * 84)));
+}
+
+export function getHintPhaseIndex(
+  progress: number,
+  phaseCount: number,
+  isActive: boolean
+): number | null {
+  if (!isActive || phaseCount <= 0 || !Number.isFinite(progress) || progress < 0 || progress >= 1) {
+    return null;
+  }
+  return Math.min(phaseCount - 1, Math.floor(progress * phaseCount));
+}
+
+export function getHintPhaseByWeights(
+  progress: number,
+  weights: readonly number[],
+  isActive: boolean
+): number | null {
+  if (!isActive || weights.length === 0 || !Number.isFinite(progress) || progress < 0 || progress >= 1) {
+    return null;
+  }
+  const total = weights.reduce((acc, w) => acc + Math.max(0, w), 0);
+  if (total <= 0) return null;
+  const target = progress * total;
+  let running = 0;
+  for (let i = 0; i < weights.length; i++) {
+    running += Math.max(0, weights[i]);
+    if (target < running) return i;
+  }
+  return weights.length - 1;
+}
+
 export function generateClockRound(
   difficulty: ActivityDifficulty = 'easy',
   previousKey?: string,

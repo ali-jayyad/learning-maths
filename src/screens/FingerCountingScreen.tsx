@@ -4,11 +4,13 @@ import { ANIMALS, PRAISE_PHRASES, RETRY_PHRASES } from '../game/catalog';
 import {
   FingerQuizRound,
   generateFingerQuizRound,
+  getHintPhaseIndex,
   numberWord,
   pickOne,
   ROUND_LENGTH,
   ROUND_TROPHY_BONUS,
 } from '../game/mathLogic';
+import { useVoiceHintSync } from '../hooks/useVoiceHintSync';
 import { FingerHands } from '../components/FingerHands';
 import { StarIcon } from '../components/StorybookArt';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
@@ -73,8 +75,17 @@ export function FingerCountingScreen({
   const [showFinale, setShowFinale] = useState(false);
   const [earnedStickers, setEarnedStickers] = useState<string[]>([]);
   const [earnedBadges, setEarnedBadges] = useState<string[]>([]);
+  const hintSync = useVoiceHintSync();
 
   const raisedCount = raisedMask.filter(Boolean).length;
+  const activeHintFinger =
+    mode === 'quiz'
+      ? getHintPhaseIndex(
+          hintSync.progress ?? -1,
+          quizRound.target,
+          hintSync.isActive
+        )
+      : null;
 
   useEffect(() => {
     return () => {
@@ -85,6 +96,7 @@ export function FingerCountingScreen({
   }, []);
 
   useEffect(() => {
+    hintSync.clearHint();
     if (!hasIntroRef.current) {
       hasIntroRef.current = true;
       speakGameIntro(
@@ -166,6 +178,7 @@ export function FingerCountingScreen({
   };
 
   const startFreshQuizSeries = () => {
+    hintSync.clearHint();
     setStep(1);
     setCompleted(0);
     setEarnedStickers([]);
@@ -181,6 +194,7 @@ export function FingerCountingScreen({
   };
 
   const startNextQuiz = () => {
+    hintSync.clearHint();
     if (completed >= ROUND_LENGTH) {
       setShowFinale(true);
       return;
@@ -197,16 +211,18 @@ export function FingerCountingScreen({
   };
 
   const handleHint = () => {
+    if (mode === 'quiz' && quizStatus === 'success') return;
     setShowNumbersHint(true);
     setMood('hint');
     const hint = `Count the yellow numbers above each raised finger from 1 up to ${quizRound.target}!`;
     setFeedback('I turned on the finger numbers to help you count!');
-    speakText(hint, true);
+    hintSync.playHint(hint);
   };
 
   const handleAnswerQuiz = (choice: number) => {
     if (quizStatus === 'success') return;
     if (choice === quizRound.target) {
+      hintSync.clearHint();
       playSuccessChimeSfx(soundEnabled);
       const praise = pickOne(PRAISE_PHRASES);
       setQuizStatus('success');
@@ -239,10 +255,9 @@ export function FingerCountingScreen({
       setMood('encourage');
       setWrongChoice(choice);
       setShowNumbersHint(true);
-      const retry = speakFeedback('retry', voiceEnabled, {
-        thenText: 'Count the numbered fingers together!',
-      });
-      setFeedback(`${retry} Count the numbered fingers together!`);
+      const hintText = `Count the yellow numbers above each raised finger from 1 up to ${quizRound.target}!`;
+      setFeedback('Count the numbered fingers together!');
+      hintSync.playRetryWithHint(hintText, voiceEnabled);
     }
   };
 
@@ -280,35 +295,6 @@ export function FingerCountingScreen({
           Finger Quiz
         </button>
       </div>
-
-      {mode === 'quiz' && (
-        <button
-          type="button"
-          onClick={handleHint}
-          className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
-        >
-          <Lightbulb className="w-4 h-4" />
-          <span>Hint</span>
-        </button>
-      )}
-
-      <button
-        type="button"
-        onClick={() =>
-          mode === 'explore'
-            ? speakText(
-                raisedCount === 1
-                  ? 'One finger is up!'
-                  : `${numberWord(raisedCount)} fingers are up!`,
-                true
-              )
-            : speakText(quizRound.prompt, true)
-        }
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
-      >
-        <Volume2 className="w-4 h-4" strokeWidth={2.8} />
-        <span>Listen</span>
-      </button>
 
       {mode === 'explore' && (
         <button
@@ -371,6 +357,56 @@ export function FingerCountingScreen({
             )}
           </div>
 
+          {/* Visible Action Toolbar */}
+          <div className="flex flex-wrap items-center gap-2 px-1">
+            {mode === 'quiz' ? (
+              <button
+                type="button"
+                onClick={handleHint}
+                disabled={quizStatus === 'success'}
+                data-testid="finger-hint-btn"
+                className={`toy-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 whitespace-nowrap ${
+                  quizStatus === 'success'
+                    ? 'bg-[#F5F5F4] text-[#A8A29E] border-[#E7E5E4] opacity-60 cursor-not-allowed'
+                    : 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_3px_0_#F59E0B] cursor-pointer'
+                }`}
+              >
+                <Lightbulb className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                <span>Hint</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleWatchMeCount}
+                disabled={isAnimating}
+                data-testid="finger-hint-btn"
+                className="toy-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] shadow-[0_3px_0_#F59E0B] cursor-pointer whitespace-nowrap disabled:opacity-60"
+              >
+                <Lightbulb className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+                <span>Hint</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() =>
+                mode === 'explore'
+                  ? speakText(
+                      raisedCount === 1
+                        ? 'One finger is up!'
+                        : `${numberWord(raisedCount)} fingers are up!`,
+                      true
+                    )
+                  : speakText(quizRound.prompt, true)
+              }
+              data-testid="finger-listen-btn"
+              className="toy-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] shadow-[0_3px_0_#38BDF8] cursor-pointer whitespace-nowrap"
+            >
+              <Volume2 className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <span>Listen</span>
+            </button>
+          </div>
+
           <div className="rounded-2xl sm:rounded-3xl bg-[#F0F9FF] border-2 border-[#BAE6FD] px-0 sm:px-3 pt-2.5 pb-1.5 sm:pt-3 sm:pb-2.5">
             <FingerHands
               raisedCount={mode === 'explore' ? raisedCount : quizRound.target}
@@ -381,6 +417,7 @@ export function FingerCountingScreen({
               showNumbers={
                 mode === 'explore' || quizStatus === 'success' || showNumbersHint
               }
+              highlightedFingerIndex={activeHintFinger}
             />
           </div>
 
@@ -435,27 +472,32 @@ export function FingerCountingScreen({
           ) : (
             <div className="flex flex-col items-center gap-3">
               <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
-                {quizRound.choices.map((choice) => {
-                  const isWinner =
-                    quizStatus === 'success' && choice === quizRound.target;
-                  const isWrong = wrongChoice === choice;
-                  return (
-                    <button
-                      key={choice}
-                      type="button"
-                      onClick={() => handleAnswerQuiz(choice)}
-                      className={`toy-btn w-20 h-20 sm:w-24 sm:h-24 rounded-3xl font-display font-bold text-3xl sm:text-4xl tabular-nums border-4 cursor-pointer ${
-                        isWinner
-                          ? 'bg-[#22C55E] text-white border-white shadow-[0_6px_0_#15803D] scale-105'
-                          : isWrong
-                            ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
-                            : 'bg-[#0EA5E9] text-white border-white shadow-[0_6px_0_#0369A1]'
-                      }`}
-                    >
-                      {choice}
-                    </button>
-                  );
-                })}
+                {quizRound.choices
+                  .filter(
+                    (choice) => quizStatus !== 'success' || choice === quizRound.target
+                  )
+                  .map((choice) => {
+                    const isWinner =
+                      quizStatus === 'success' && choice === quizRound.target;
+                    const isWrong = wrongChoice === choice;
+                    return (
+                      <button
+                        key={choice}
+                        type="button"
+                        onClick={() => handleAnswerQuiz(choice)}
+                        data-testid={`finger-choice-${choice}`}
+                        className={`toy-btn w-20 h-20 sm:w-24 sm:h-24 rounded-3xl font-display font-bold text-3xl sm:text-4xl tabular-nums border-4 cursor-pointer ${
+                          isWinner
+                            ? 'bg-[#22C55E] text-white border-white shadow-[0_6px_0_#15803D] scale-105 anim-pop-in'
+                            : isWrong
+                              ? 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_5px_0_#D97706] anim-wiggle'
+                              : 'bg-[#0EA5E9] text-white border-white shadow-[0_6px_0_#0369A1]'
+                        }`}
+                      >
+                        {choice}
+                      </button>
+                    );
+                  })}
               </div>
 
               {quizStatus !== 'success' && feedback && (

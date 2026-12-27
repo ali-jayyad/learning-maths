@@ -5,12 +5,14 @@ import {
   ActivityDifficulty,
   CompareRound,
   generateCompareRound,
+  getHintPhaseByWeights,
   numberWord,
   pickOne,
   pluralizeItem,
   ROUND_LENGTH,
   ROUND_TROPHY_BONUS,
 } from '../game/mathLogic';
+import { useVoiceHintSync } from '../hooks/useVoiceHintSync';
 import { CollectibleItemSvg, StarIcon } from '../components/StorybookArt';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
 import { RoundProgressBar } from '../components/RoundProgressBar';
@@ -71,6 +73,20 @@ export function CompareScreen({
   const [showFinale, setShowFinale] = useState(false);
   const [earnedStickers, setEarnedStickers] = useState<string[]>([]);
   const [earnedBadges, setEarnedBadges] = useState<string[]>([]);
+  const hintSync = useVoiceHintSync();
+  const compareHintPhase = getHintPhaseByWeights(
+    hintSync.progress ?? -1,
+    [0.36, 0.36, 0.28],
+    hintSync.isActive
+  );
+  const activeHintSide =
+    compareHintPhase === 0
+      ? 'left'
+      : compareHintPhase === 1
+        ? 'right'
+        : compareHintPhase === 2
+          ? 'both'
+          : 'none';
 
   const hasIntroRef = useRef(false);
 
@@ -79,6 +95,7 @@ export function CompareScreen({
   }, [initialDifficulty]);
 
   useEffect(() => {
+    hintSync.clearHint();
     if (!hasIntroRef.current) {
       hasIntroRef.current = true;
       speakGameIntro('compare', round.prompt, voiceEnabled);
@@ -89,6 +106,7 @@ export function CompareScreen({
   }, [round]);
 
   const startFreshSeries = (diff = difficulty) => {
+    hintSync.clearHint();
     setDifficulty(diff);
     onChangeDifficulty(diff);
     setStep(1);
@@ -106,6 +124,7 @@ export function CompareScreen({
   };
 
   const advanceQuestion = () => {
+    hintSync.clearHint();
     if (completed >= ROUND_LENGTH) {
       setShowFinale(true);
       return;
@@ -139,6 +158,7 @@ export function CompareScreen({
   const handlePickSide = (side: 'left' | 'right') => {
     if (status === 'success') return;
     if (side === round.answerSide) {
+      hintSync.clearHint();
       playSuccessChimeSfx(soundEnabled);
       const praise = pickOne(PRAISE_PHRASES);
       setStatus('success');
@@ -175,14 +195,15 @@ export function CompareScreen({
       setMood('encourage');
       setWrongSide(side);
       setFeedback(round.hint);
-      speakFeedback('retry', voiceEnabled, { thenText: round.hint });
+      hintSync.playRetryWithHint(round.hint, voiceEnabled);
     }
   };
 
   const handleHint = () => {
+    if (status === 'success') return;
     setMood('hint');
     setFeedback(round.hint);
-    speakText(round.hint, true);
+    hintSync.playHint(round.hint);
   };
 
   const renderPlate = (side: 'left' | 'right') => {
@@ -191,27 +212,37 @@ export function CompareScreen({
     const tapped = side === 'left' ? leftTapped : rightTapped;
     const isWinner = status === 'success' && round.answerSide === side;
     const isWrong = wrongSide === side;
+    const isHintBounce =
+      status !== 'success' && (activeHintSide === side || activeHintSide === 'both');
     const borderColor = isWinner
       ? '#22C55E'
-      : isWrong
-        ? '#FBBF24'
-        : side === 'left'
-          ? '#FDA4AF'
-          : '#7DD3FC';
+      : isHintBounce
+        ? '#F59E0B'
+        : isWrong
+          ? '#FBBF24'
+          : side === 'left'
+            ? '#FDA4AF'
+            : '#7DD3FC';
     const bgColor = isWinner
       ? '#DCFCE7'
-      : side === 'left'
-        ? '#FFF1F2'
-        : '#F0F9FF';
+      : isHintBounce
+        ? '#FEF3C7'
+        : side === 'left'
+          ? '#FFF1F2'
+          : '#F0F9FF';
 
     return (
       <div
+        data-testid={`compare-plate-${side}`}
+        data-hint-highlighted={isHintBounce ? 'true' : 'false'}
         className={`flex-1 rounded-[24px] sm:rounded-[30px] border-3 sm:border-4 p-3 sm:p-5 flex flex-col items-center justify-between gap-2.5 sm:gap-4 transition-all ${
           isWinner
-            ? 'scale-[1.02] shadow-[0_6px_0_#15803D33]'
-            : isWrong
-              ? 'anim-wiggle'
-              : 'shadow-[0_6px_0_rgba(74,48,24,0.08)]'
+            ? 'scale-[1.02] shadow-[0_6px_0_#15803D33] anim-pop-in max-w-[360px] mx-auto w-full'
+            : isHintBounce
+              ? 'anim-hint-bounce ring-4 ring-[#FDE047]/80 shadow-[0_6px_0_#D9770633]'
+              : isWrong
+                ? 'anim-wiggle'
+                : 'shadow-[0_6px_0_rgba(74,48,24,0.08)]'
         }`}
         style={{ backgroundColor: bgColor, borderColor }}
       >
@@ -258,50 +289,30 @@ export function CompareScreen({
   };
 
   const bottomControls = (
-    <>
-      <div className="flex items-center gap-1 bg-[#FFF1F2] p-1 rounded-xl border border-[#FECDD3]">
-        <button
-          type="button"
-          onClick={() => startFreshSeries('easy')}
-          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
-            difficulty === 'easy'
-              ? 'bg-[#E11D48] text-white'
-              : 'text-[#9F1239]'
-          }`}
-        >
-          1–6
-        </button>
-        <button
-          type="button"
-          onClick={() => startFreshSeries('medium')}
-          className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
-            difficulty === 'medium'
-              ? 'bg-[#E11D48] text-white'
-              : 'text-[#9F1239]'
-          }`}
-        >
-          1–10
-        </button>
-      </div>
-
+    <div className="flex items-center gap-1 bg-[#FFF1F2] p-1 rounded-xl border border-[#FECDD3]">
       <button
         type="button"
-        onClick={handleHint}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#FEF3C7] text-[#92400E] font-display font-bold text-xs sm:text-sm border-2 border-[#FBBF24] cursor-pointer whitespace-nowrap"
+        onClick={() => startFreshSeries('easy')}
+        className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+          difficulty === 'easy'
+            ? 'bg-[#E11D48] text-white'
+            : 'text-[#9F1239]'
+        }`}
       >
-        <Lightbulb className="w-4 h-4" />
-        <span>Hint</span>
+        1–6
       </button>
-
       <button
         type="button"
-        onClick={() => speakText(round.prompt, true)}
-        className="toy-btn flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer whitespace-nowrap"
+        onClick={() => startFreshSeries('medium')}
+        className={`px-2.5 sm:px-3 py-1 rounded-lg font-display font-bold text-xs sm:text-sm cursor-pointer whitespace-nowrap ${
+          difficulty === 'medium'
+            ? 'bg-[#E11D48] text-white'
+            : 'text-[#9F1239]'
+        }`}
       >
-        <Volume2 className="w-4 h-4" />
-        <span>Listen</span>
+        1–10
       </button>
-    </>
+    </div>
   );
 
   return (
@@ -347,9 +358,40 @@ export function CompareScreen({
             </div>
           </div>
 
-          <div className="flex flex-col md:flex-row items-stretch gap-3 sm:gap-5">
-            {renderPlate('left')}
-            {renderPlate('right')}
+          {/* Visible Action Toolbar */}
+          <div className="flex flex-wrap items-center gap-2 -mt-1">
+            <button
+              type="button"
+              onClick={handleHint}
+              disabled={status === 'success'}
+              data-testid="compare-hint-btn"
+              className={`toy-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl font-display font-bold text-xs sm:text-sm border-2 whitespace-nowrap ${
+                status === 'success'
+                  ? 'bg-[#F5F5F4] text-[#A8A29E] border-[#E7E5E4] opacity-60 cursor-not-allowed'
+                  : 'bg-[#FEF3C7] text-[#92400E] border-[#FBBF24] shadow-[0_3px_0_#F59E0B] cursor-pointer'
+              }`}
+            >
+              <Lightbulb className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <span>Hint</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => speakText(round.prompt, true)}
+              data-testid="compare-listen-btn"
+              className="toy-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-2xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] shadow-[0_3px_0_#38BDF8] cursor-pointer whitespace-nowrap"
+            >
+              <Volume2 className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+              <span>Listen</span>
+            </button>
+          </div>
+
+          <div
+            data-testid="compare-plates"
+            data-hint-active={activeHintSide}
+            className="flex flex-col md:flex-row items-stretch justify-center gap-3 sm:gap-5"
+          >
+            {(status !== 'success' || round.answerSide === 'left') && renderPlate('left')}
+            {(status !== 'success' || round.answerSide === 'right') && renderPlate('right')}
           </div>
 
           <div className="flex flex-col items-center gap-2.5">
