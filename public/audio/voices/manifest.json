@@ -1,4 +1,5 @@
 {
+  "generatedAt": "2026-12-28T09:26:39.870Z",
   "savedIds": [
     "clock_explore_intro",
     "clock_hint_10_00",
@@ -334,11 +335,8 @@
     "trace_prompt_2",
     "trace_prompt_3",
     "trace_prompt_4",
-    "trace_prompt_5",
     "trace_prompt_6",
     "trace_prompt_7",
-    "trace_prompt_8",
-    "trace_prompt_9",
     "ui_hub_listen_games",
     "ui_hub_welcome",
     "ui_next_reminder",
@@ -347,7 +345,6 @@
     "ui_title_welcome",
     "ui_voice_on"
   ],
-  "totalCount": 346,
-  "totalBytes": 23664931,
-  "updatedAt": "2026-12-27T14:46:29.762Z"
+  "totalCount": 371,
+  "totalBytes": 23618692
 }

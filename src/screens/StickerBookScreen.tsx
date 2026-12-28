@@ -33,7 +33,7 @@ import {
   StarIcon,
   StickerIconSvg,
 } from '../components/StorybookArt';
-import { SelfieStickerModal } from '../components/SelfieStickerModal';
+import { SelfieStickerModal } from '../utils/lazyModules';
 import { playPopSfx, playStickerUnlockSfx, speakSequence, speakText } from '../utils/audio';
 import { exportStickerBookWallpaper } from '../utils/wallpaperExport';
 
@@ -205,20 +205,22 @@ export function StickerBookScreen({
   return (
     <main className="w-full max-w-6xl mx-auto px-4 sm:px-6 pb-12 pt-2">
       {showSelfieModal && (
-        <SelfieStickerModal
-          kidName={kidName}
-          theme={theme}
-          onClose={() => setShowSelfieModal(false)}
-          onSaveSticker={(sticker) => {
-            onAddCustomSticker(sticker);
-            setShowSelfieModal(false);
-            playStickerUnlockSfx(progress.soundEnabled);
-            speakText(
-              `Awesome selfie sticker, ${kidName}! Drag it anywhere in your meadow!`,
-              progress.voiceEnabled
-            );
-          }}
-        />
+        <React.Suspense fallback={null}>
+          <SelfieStickerModal
+            kidName={kidName}
+            theme={theme}
+            onClose={() => setShowSelfieModal(false)}
+            onSaveSticker={(sticker) => {
+              onAddCustomSticker(sticker);
+              setShowSelfieModal(false);
+              playStickerUnlockSfx(progress.soundEnabled);
+              speakText(
+                `Awesome selfie sticker, ${kidName}! Drag it anywhere in your meadow!`,
+                progress.voiceEnabled
+              );
+            }}
+          />
+        </React.Suspense>
       )}
 
       {/* Header + Action Buttons */}

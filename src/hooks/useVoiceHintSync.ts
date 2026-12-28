@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { VoiceSequenceItem } from '../game/hintSequences';
 import { estimateHintDurationMs } from '../game/mathLogic';
-import { speakFeedback, speakText } from '../utils/audio';
+import { areAllClipsSaved, speakFeedback, speakSequence, speakText } from '../utils/audio';
 
 const AUDIO_STARTUP_GRACE_MS = 450;
 
@@ -9,20 +10,32 @@ export interface VoiceHintSyncState {
   isActive: boolean;
   /** Monotonic normalized progress in [0, 1), or null when inactive */
   progress: number | null;
+  /** Exact 0-based index into the playing clip sequence, or null when using single-clip/fallback mode */
+  activeItemIndex: number | null;
   /** Cancel any active hint animation/sync immediately */
   clearHint: () => void;
   /** Speak a hint string directly and drive progress in sync with the audio */
   playHint: (hintText: string) => void;
   /** Speak a retry phrase followed by a hint string, driving progress only while the hint speaks */
   playRetryWithHint: (hintText: string, voiceEnabled: boolean) => void;
+  /** Play a stitched sequence of saved clips with exact per-clip highlight sync, falling back to fallbackText if any clip is not yet recorded */
+  playHintSequence: (items: VoiceSequenceItem[], fallbackText: string) => void;
+  /** Speak a gentle retry phrase followed by a stitched clip sequence (or unified fallbackText if any clip is missing) */
+  playRetryWithHintSequence: (
+    items: VoiceSequenceItem[],
+    fallbackText: string,
+    voiceEnabled: boolean
+  ) => void;
 }
 
 /**
  * Shared monotonic voice-synced hint progress hook, modeled on Sunny Clock's
- * proven audio progress tracker with a startup grace window and blocked-audio fallback.
+ * proven audio progress tracker with exact clip-index sync for stitched voice sequences
+ * and graceful whole-sentence fallback whenever any bridge clip is not yet recorded.
  */
 export function useVoiceHintSync(): VoiceHintSyncState {
   const [progress, setProgress] = useState<number | null>(null);
+  const [activeItemIndex, setActiveItemIndex] = useState<number | null>(null);
   const sessionRef = useRef(0);
   const timerRef = useRef<number | null>(null);
   const hasAudioProgressRef = useRef(false);
@@ -35,6 +48,7 @@ export function useVoiceHintSync(): VoiceHintSyncState {
       timerRef.current = null;
     }
     setProgress(null);
+    setActiveItemIndex(null);
   }, []);
 
   const beginWindow = useCallback(
@@ -148,13 +162,94 @@ export function useVoiceHintSync(): VoiceHintSyncState {
     [beginWindow, clearHint]
   );
 
+  const playHintSequence = useCallback(
+    (items: VoiceSequenceItem[], fallbackText: string) => {
+      if (!areAllClipsSaved(items)) {
+        playHint(fallbackText);
+        return;
+      }
+      clearHint();
+      const sessionId = sessionRef.current;
+      setProgress(0);
+      setActiveItemIndex(0);
+      speakSequence(items, true, {
+        onItemStart: (index) => {
+          if (sessionRef.current !== sessionId) return;
+          setActiveItemIndex(index);
+          setProgress(index / Math.max(1, items.length));
+        },
+        onItemProgress: (index, frac) => {
+          if (sessionRef.current !== sessionId) return;
+          const total = Math.max(1, items.length);
+          setProgress(Math.min(0.99, (index + frac) / total));
+        },
+        onDone: (outcome) => {
+          if (sessionRef.current !== sessionId) return;
+          if (outcome === 'blocked') {
+            beginWindow(fallbackText);
+          } else {
+            clearHint();
+          }
+        },
+      });
+    },
+    [beginWindow, clearHint, playHint]
+  );
+
+  const playRetryWithHintSequence = useCallback(
+    (items: VoiceSequenceItem[], fallbackText: string, voiceEnabled: boolean) => {
+      if (!voiceEnabled) {
+        beginWindow(fallbackText);
+        return;
+      }
+      if (!areAllClipsSaved(items)) {
+        playRetryWithHint(fallbackText, true);
+        return;
+      }
+      clearHint();
+      const sessionId = sessionRef.current;
+      const retryCue: VoiceSequenceItem = { clipId: 'retry_1', fallbackText: 'Almost! Let us try again.' };
+      const fullSequence = [retryCue, ...items];
+      speakSequence(fullSequence, true, {
+        onItemStart: (index) => {
+          if (sessionRef.current !== sessionId) return;
+          if (index >= 1) {
+            const seqIdx = index - 1;
+            setActiveItemIndex(seqIdx);
+            setProgress(seqIdx / Math.max(1, items.length));
+          }
+        },
+        onItemProgress: (index, frac) => {
+          if (sessionRef.current !== sessionId) return;
+          if (index >= 1) {
+            const seqIdx = index - 1;
+            const total = Math.max(1, items.length);
+            setProgress(Math.min(0.99, (seqIdx + frac) / total));
+          }
+        },
+        onDone: (outcome) => {
+          if (sessionRef.current !== sessionId) return;
+          if (outcome === 'blocked') {
+            beginWindow(fallbackText);
+          } else {
+            clearHint();
+          }
+        },
+      });
+    },
+    [beginWindow, clearHint, playRetryWithHint]
+  );
+
   useEffect(() => clearHint, [clearHint]);
 
   return {
     isActive: progress !== null,
     progress,
+    activeItemIndex,
     clearHint,
     playHint,
     playRetryWithHint,
+    playHintSequence,
+    playRetryWithHintSequence,
   };
 }

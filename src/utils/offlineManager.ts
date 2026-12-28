@@ -372,7 +372,8 @@ async function cacheGoogleFonts(cache: Cache): Promise<void> {
 
 export async function downloadAllOfflineContent(
   hostedVoiceIds: readonly string[],
-  onProgress?: (done: number, total: number, label: string) => void
+  onProgress?: (done: number, total: number, label: string) => void,
+  warmLazyChunks?: () => Promise<void>
 ): Promise<{ snapshot: OfflineSnapshot; downloaded: number; failed: number }> {
   const entries = buildOfflineFileList(hostedVoiceIds);
   if (typeof window === 'undefined' || !('caches' in window)) {
@@ -381,6 +382,14 @@ export async function downloadAllOfflineContent(
       downloaded: 0,
       failed: entries.length,
     };
+  }
+
+  if (warmLazyChunks) {
+    try {
+      await warmLazyChunks();
+    } catch {
+      // Non-fatal
+    }
   }
 
   const cache = await caches.open(OFFLINE_CACHE_NAME);
@@ -549,17 +558,12 @@ export function warmAppShellOffline(): void {
 
 let artworkPreloaded = false;
 
-/** Quietly warm all character & story watercolor images in browser cache so switching screens feels instant on slow internet. */
+/** Quietly warm core hero & character images in browser cache so switching main screens feels instant without downloading all 32 story frames upfront. */
 export function preloadCoreArtwork(): void {
   if (typeof window === 'undefined' || artworkPreloaded) return;
   artworkPreloaded = true;
 
-  const urls = Array.from(
-    new Set([
-      ...Object.values(ASSETS),
-      ...Object.values(STORY_ART),
-    ])
-  );
+  const urls = Array.from(new Set(Object.values(ASSETS)));
 
   const run = () => {
     const BATCH = 3;
@@ -573,7 +577,7 @@ export function preloadCoreArtwork(): void {
         img.src = src;
       }
       if (idx < urls.length) {
-        window.setTimeout(loadNextBatch, 250);
+        window.setTimeout(loadNextBatch, 200);
       }
     };
     loadNextBatch();
@@ -594,7 +598,11 @@ export async function clearOfflineContent(
 ): Promise<OfflineSnapshot> {
   if (typeof window !== 'undefined' && 'caches' in window) {
     try {
-      await caches.delete(OFFLINE_CACHE_NAME);
+      await Promise.all([
+        caches.delete(OFFLINE_CACHE_NAME),
+        caches.delete('sunny-paws-images-v1'),
+        caches.delete('sunny-paws-voices-cache'),
+      ]);
     } catch {
       // Ignore
     }

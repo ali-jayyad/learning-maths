@@ -53,7 +53,7 @@ export default defineConfig(() => {
                 return sum;
               }
             }, 0);
-            const totalCount = Math.max(346, savedIds.length);
+            const totalCount = Math.max(371, savedIds.length);
             let shouldWrite = true;
             if (fs.existsSync(outManifest)) {
               try {
@@ -164,7 +164,21 @@ export default defineConfig(() => {
     // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
     // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
+      include: [
+        'react',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'react-dom',
+        'react-dom/client',
+        'react-dom/server',
+        'lucide-react',
+        '@mediapipe/tasks-vision',
+        'workbox-window',
+        'workbox-core',
+        'workbox-precaching',
+        'workbox-range-requests',
+        'workbox-routing',
+      ],
     },
     resolve: {
       dedupe: ['react', 'react-dom'],

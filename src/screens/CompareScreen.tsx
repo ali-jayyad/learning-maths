@@ -12,6 +12,7 @@ import {
   ROUND_LENGTH,
   ROUND_TROPHY_BONUS,
 } from '../game/mathLogic';
+import { buildCompareHintSequence, HINT_VOCABULARY_CLIP_IDS } from '../game/hintSequences';
 import { useVoiceHintSync } from '../hooks/useVoiceHintSync';
 import { CollectibleItemSvg, StarIcon } from '../components/StorybookArt';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
@@ -23,6 +24,7 @@ import {
   playBasketDropSfx,
   playGentleRetrySfx,
   playSuccessChimeSfx,
+  preloadVoiceClipsByIds,
   speakFeedback,
   speakGameIntro,
   speakText,
@@ -74,11 +76,18 @@ export function CompareScreen({
   const [earnedStickers, setEarnedStickers] = useState<string[]>([]);
   const [earnedBadges, setEarnedBadges] = useState<string[]>([]);
   const hintSync = useVoiceHintSync();
-  const compareHintPhase = getHintPhaseByWeights(
-    hintSync.progress ?? -1,
-    [0.36, 0.36, 0.28],
-    hintSync.isActive
-  );
+  const compareHintPhase =
+    hintSync.activeItemIndex !== null
+      ? hintSync.activeItemIndex <= 2
+        ? 0
+        : hintSync.activeItemIndex <= 5
+          ? 1
+          : 2
+      : getHintPhaseByWeights(
+          hintSync.progress ?? -1,
+          [0.36, 0.36, 0.28],
+          hintSync.isActive
+        );
   const activeHintSide =
     compareHintPhase === 0
       ? 'left'
@@ -89,6 +98,10 @@ export function CompareScreen({
           : 'none';
 
   const hasIntroRef = useRef(false);
+
+  useEffect(() => {
+    void preloadVoiceClipsByIds(HINT_VOCABULARY_CLIP_IDS);
+  }, []);
 
   useEffect(() => {
     setDifficulty(initialDifficulty);
@@ -195,7 +208,11 @@ export function CompareScreen({
       setMood('encourage');
       setWrongSide(side);
       setFeedback(round.hint);
-      hintSync.playRetryWithHint(round.hint, voiceEnabled);
+      hintSync.playRetryWithHintSequence(
+        buildCompareHintSequence(round),
+        round.hint,
+        voiceEnabled
+      );
     }
   };
 
@@ -203,7 +220,7 @@ export function CompareScreen({
     if (status === 'success') return;
     setMood('hint');
     setFeedback(round.hint);
-    hintSync.playHint(round.hint);
+    hintSync.playHintSequence(buildCompareHintSequence(round), round.hint);
   };
 
   const renderPlate = (side: 'left' | 'right') => {

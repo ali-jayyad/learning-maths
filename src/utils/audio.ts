@@ -7,6 +7,7 @@ import type { ActivityId, AnimalId } from '../game/catalog';
 import type { FriendStory } from '../game/friendStories';
 import {
   ACTIVITY_VOICE_GUIDE_IDS,
+  BUNDLED_VOICE_ID_SET,
   BUNDLED_VOICE_IDS,
   FeedbackKind,
   findPresavedVoiceClip,
@@ -32,6 +33,12 @@ export function getSavedVoiceIdsSnapshot(): string[] {
 
 export function isBackendVoiceApiAvailable(): boolean {
   return backendApiAvailable !== false;
+}
+
+/** Returns true only when every referenced clip ID exists on disk so stitched sequences never mix two voices. */
+export function areAllClipsSaved(items: ReadonlyArray<{ clipId: string }>): boolean {
+  if (items.length === 0) return false;
+  return items.every((item) => savedVoiceIds.has(item.clipId));
 }
 
 function applyManifestIds(
@@ -376,17 +383,19 @@ export function getPreloadedVoiceCount(): number {
   return preloadedStaticUrls.size;
 }
 
-/** Preload all bundled & hosted voice MP3 files into memory blob URLs so playback is instant with 0 network wait. */
+/** Preload core bundled UI/guide/feedback voice MP3 files into memory blob URLs without saturating startup bandwidth. */
 export function preloadVoiceClips(): Promise<number> {
   if (typeof window === 'undefined') return Promise.resolve(0);
-  const availableClips = VOICE_CLIPS.filter((clip) => savedVoiceIds.has(clip.id));
-  if (preloadedStaticUrls.size >= availableClips.length) {
+  const coreClips = VOICE_CLIPS.filter(
+    (clip) => BUNDLED_VOICE_ID_SET.has(clip.id) && savedVoiceIds.has(clip.id)
+  );
+  if (preloadedStaticUrls.size >= coreClips.length) {
     return Promise.resolve(preloadedStaticUrls.size);
   }
   if (preloadPromise) return preloadPromise;
 
   preloadPromise = (async () => {
-    const urlsToFetch = availableClips
+    const urlsToFetch = coreClips
       .map((clip) => resolveAppUrl(clip.file))
       .filter((url) => !preloadedStaticUrls.has(url));
 
@@ -417,6 +426,57 @@ export function preloadVoiceClips(): Promise<number> {
   });
 
   return preloadPromise;
+}
+
+const inflightPreloadUrls = new Map<string, Promise<boolean>>();
+
+function preloadSingleStaticUrl(url: string): Promise<boolean> {
+  if (preloadedStaticUrls.has(url)) return Promise.resolve(true);
+  const existing = inflightPreloadUrls.get(url);
+  if (existing) return existing;
+  const task = (async () => {
+    try {
+      const res = await fetch(url, { cache: 'force-cache' });
+      if (!res.ok) return false;
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (ct.includes('text/html')) return false;
+      const blob = await res.blob();
+      if (blob.size < 64) return false;
+      if (!preloadedStaticUrls.has(url)) {
+        preloadedStaticUrls.set(url, URL.createObjectURL(blob));
+      }
+      return true;
+    } catch {
+      return false;
+    } finally {
+      inflightPreloadUrls.delete(url);
+    }
+  })();
+  inflightPreloadUrls.set(url, task);
+  return task;
+}
+
+/**
+ * Lazily warm a targeted set of saved clip IDs (e.g., numbers, item names, and hint bridge phrases)
+ * into memory Blob URLs when entering a game with stitched dynamic hints.
+ */
+export async function preloadVoiceClipsByIds(ids: readonly string[]): Promise<number> {
+  if (typeof window === 'undefined') return 0;
+  const urlsToFetch = Array.from(new Set(ids))
+    .filter((id) => savedVoiceIds.has(id))
+    .map((id) => getVoiceClipById(id))
+    .filter((clip): clip is NonNullable<typeof clip> => Boolean(clip))
+    .map((clip) => resolveAppUrl(clip.file))
+    .filter((url) => !preloadedStaticUrls.has(url));
+
+  const BATCH_SIZE = 6;
+  let loaded = 0;
+  for (let i = 0; i < urlsToFetch.length; i += BATCH_SIZE) {
+    const batch = urlsToFetch.slice(i, i + BATCH_SIZE);
+    const results = await Promise.all(batch.map((url) => preloadSingleStaticUrl(url)));
+    loaded += results.filter(Boolean).length;
+  }
+  return loaded;
 }
 
 function scheduleVoicePreload(): void {
@@ -628,7 +688,11 @@ async function fetchTtsAudioUrl(
   const cached = getCacheUrl(key);
   if (cached) return cached;
 
-  if (Date.now() < serverTtsPausedUntil || backendApiAvailable === false) {
+  if (
+    Date.now() < serverTtsPausedUntil ||
+    backendApiAvailable === false ||
+    (typeof navigator !== 'undefined' && navigator.onLine === false)
+  ) {
     return null;
   }
 
@@ -890,6 +954,14 @@ export function speakSequence(
     let lastOutcome: 'played' | 'blocked' | 'failed' = 'played';
     for (let i = 0; i < items.length; i++) {
       if (seq !== speakSeq) return;
+      // Warm the next static clip while the current one plays to eliminate stitching pauses.
+      const nextItem = items[i + 1];
+      if (nextItem && typeof nextItem !== 'string' && savedVoiceIds.has(nextItem.clipId)) {
+        const nextClip = getVoiceClipById(nextItem.clipId);
+        if (nextClip) {
+          void preloadSingleStaticUrl(resolveAppUrl(nextClip.file));
+        }
+      }
       options?.onItemStart?.(i);
       lastOutcome = await speakSingleItem(items[i], seq, {
         voiceStyle: options?.voiceStyle,

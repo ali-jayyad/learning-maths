@@ -12,6 +12,7 @@ import {
   ROUND_LENGTH,
   ROUND_TROPHY_BONUS,
 } from '../game/mathLogic';
+import { buildMathHintSequence, HINT_VOCABULARY_CLIP_IDS } from '../game/hintSequences';
 import { useVoiceHintSync } from '../hooks/useVoiceHintSync';
 import { CollectibleItemSvg, StarIcon } from '../components/StorybookArt';
 import { FingerHands } from '../components/FingerHands';
@@ -26,6 +27,7 @@ import {
   playGentleRetrySfx,
   playPopSfx,
   playSuccessChimeSfx,
+  preloadVoiceClipsByIds,
   speakFeedback,
   speakGameIntro,
   speakText,
@@ -88,11 +90,21 @@ export function MathQuizScreen({
 
   const addHintPhase =
     operation === 'add'
-      ? getHintPhaseByWeights(hintSync.progress ?? -1, [0.46, 0.54], hintSync.isActive)
+      ? hintSync.activeItemIndex !== null
+        ? hintSync.activeItemIndex <= 1
+          ? 0
+          : 1
+        : getHintPhaseByWeights(hintSync.progress ?? -1, [0.46, 0.54], hintSync.isActive)
       : null;
   const subHintPhase =
     operation === 'sub'
-      ? getHintPhaseByWeights(hintSync.progress ?? -1, [0.3, 0.34, 0.36], hintSync.isActive)
+      ? hintSync.activeItemIndex !== null
+        ? hintSync.activeItemIndex <= 1
+          ? 0
+          : hintSync.activeItemIndex <= 3
+            ? 1
+            : 2
+        : getHintPhaseByWeights(hintSync.progress ?? -1, [0.3, 0.34, 0.36], hintSync.isActive)
       : null;
   const activeHintGroup =
     operation === 'add'
@@ -154,6 +166,10 @@ export function MathQuizScreen({
   };
 
   const hasIntroRef = useRef(false);
+
+  useEffect(() => {
+    void preloadVoiceClipsByIds(HINT_VOCABULARY_CLIP_IDS);
+  }, []);
 
   useEffect(() => {
     setDifficulty(initialDifficulty);
@@ -220,7 +236,7 @@ export function MathQuizScreen({
     setMood('hint');
     setShowFingers(true);
     setFeedback(hint);
-    hintSync.playHint(hint);
+    hintSync.playHintSequence(buildMathHintSequence(operation, round.a, round.b), hint);
   };
 
   const handlePickAnswer = (choice: number) => {
@@ -269,7 +285,11 @@ export function MathQuizScreen({
       setWrongChoice(choice);
       const hint = buildHint();
       setFeedback(hint);
-      hintSync.playRetryWithHint(hint, voiceEnabled);
+      hintSync.playRetryWithHintSequence(
+        buildMathHintSequence(operation, round.a, round.b),
+        hint,
+        voiceEnabled
+      );
     }
   };
 

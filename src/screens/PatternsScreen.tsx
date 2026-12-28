@@ -11,6 +11,7 @@ import {
   ROUND_LENGTH,
   ROUND_TROPHY_BONUS,
 } from '../game/mathLogic';
+import { buildPatternHintSequence, HINT_VOCABULARY_CLIP_IDS } from '../game/hintSequences';
 import { useVoiceHintSync } from '../hooks/useVoiceHintSync';
 import { CollectibleItemSvg, StarIcon } from '../components/StorybookArt';
 import { AnimalCompanion, CompanionMood } from '../components/AnimalCompanion';
@@ -22,6 +23,7 @@ import {
   playGentleRetrySfx,
   playPopSfx,
   playSuccessChimeSfx,
+  preloadVoiceClipsByIds,
   speakFeedback,
   speakGameIntro,
   speakText,
@@ -76,15 +78,22 @@ export function PatternsScreen({
     ...round.sequence.map(() => 0.115),
     0.225,
   ];
-  const patternHintPhase = getHintPhaseByWeights(
-    hintSync.progress ?? -1,
-    patternWeights,
-    hintSync.isActive
-  );
+  const patternHintPhase =
+    hintSync.activeItemIndex !== null
+      ? hintSync.activeItemIndex
+      : getHintPhaseByWeights(
+          hintSync.progress ?? -1,
+          patternWeights,
+          hintSync.isActive
+        );
   const activeHintIndex =
     patternHintPhase !== null && patternHintPhase >= 1 ? patternHintPhase - 1 : -1;
 
   const hasIntroRef = useRef(false);
+
+  useEffect(() => {
+    void preloadVoiceClipsByIds(HINT_VOCABULARY_CLIP_IDS);
+  }, []);
 
   useEffect(() => {
     setDifficulty(initialDifficulty);
@@ -168,7 +177,11 @@ export function PatternsScreen({
       setMood('encourage');
       setWrongChoice(item);
       setFeedback(round.hint);
-      hintSync.playRetryWithHint(round.hint, voiceEnabled);
+      hintSync.playRetryWithHintSequence(
+        buildPatternHintSequence(round.sequence),
+        round.hint,
+        voiceEnabled
+      );
     }
   };
 
@@ -176,7 +189,7 @@ export function PatternsScreen({
     if (status === 'success') return;
     setMood('hint');
     setFeedback(round.hint);
-    hintSync.playHint(round.hint);
+    hintSync.playHintSequence(buildPatternHintSequence(round.sequence), round.hint);
   };
 
   const bottomControls = (

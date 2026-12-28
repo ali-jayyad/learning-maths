@@ -15,6 +15,8 @@ import {
   type OfflineSnapshot,
 } from '../utils/offlineManager';
 
+import { preloadAllLazyModules } from '../utils/lazyModules';
+
 export function useOfflineDownloads() {
   const isOnline = useOnlineStatus();
   const [voiceSync, setVoiceSync] = useState<VoiceSyncStatusResponse | null>(null);
@@ -30,7 +32,10 @@ export function useOfflineDownloads() {
 
   const refreshAll = async () => {
     await refreshSavedVoiceManifest();
-    const serverState = await fetchVoiceSyncStatus();
+    const serverState =
+      typeof navigator === 'undefined' || navigator.onLine !== false
+        ? await fetchVoiceSyncStatus()
+        : null;
     if (serverState) setVoiceSync(serverState);
     const hostedIds = serverState?.savedIds ?? getSavedVoiceIdsSnapshot();
     const snap = await inspectOfflineStatus(hostedIds);
@@ -39,13 +44,29 @@ export function useOfflineDownloads() {
 
   useEffect(() => {
     void refreshAll();
+    const onSwChange = () => {
+      void refreshAll();
+    };
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('controllerchange', onSwChange);
+      void navigator.serviceWorker.ready.then(() => {
+        void refreshAll();
+      });
+    }
     const timer = window.setInterval(() => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       void fetchVoiceSyncStatus().then((data) => {
         if (data) setVoiceSync(data);
       });
     }, 10_000);
-    return () => window.clearInterval(timer);
-  }, []);
+    return () => {
+      window.clearInterval(timer);
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.removeEventListener('controllerchange', onSwChange);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOnline]);
 
   const handleDownloadAll = async () => {
     if (downloading) return;
@@ -54,9 +75,13 @@ export function useOfflineDownloads() {
     try {
       await refreshSavedVoiceManifest();
       const hostedIds = voiceSync?.savedIds ?? getSavedVoiceIdsSnapshot();
-      const result = await downloadAllOfflineContent(hostedIds, (done, total, label) => {
-        setDownloadProgress({ done, total, label });
-      });
+      const result = await downloadAllOfflineContent(
+        hostedIds,
+        (done, total, label) => {
+          setDownloadProgress({ done, total, label });
+        },
+        preloadAllLazyModules
+      );
       setSnapshot(result.snapshot);
       setFeedback(
         result.failed === 0

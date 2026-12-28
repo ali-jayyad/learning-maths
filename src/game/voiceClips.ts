@@ -29,6 +29,8 @@ export type VoiceClipCategory =
   | 'Basket Count'
   | 'Finger Fun'
   | 'More or Fewer'
+  | 'Add Together'
+  | 'Take Away'
   | 'Patterns'
   | 'Shape Match'
   | 'Number Order'
@@ -172,7 +174,55 @@ function buildPatternClips(): VoiceClipEntry[] {
         sharedFallback: true,
       };
     }),
+    ...ALL_ITEM_KINDS.map((kind) => {
+      const id = `items_${kind}`;
+      return {
+        id,
+        text: ITEM_LABELS[kind].plural,
+        voiceStyle: 'sunny' as VoiceStyle,
+        file: `/audio/voices/${id}.mp3`,
+        sharedFallback: true,
+      };
+    }),
   ];
+}
+
+/** Short reusable phrase building blocks stitched around numbers and item names for offline dynamic hints. */
+function buildHintStitchClips(): VoiceClipEntry[] {
+  const entries: Array<[string, string]> = [
+    // Patterns (2)
+    ['hint_pattern_intro', 'Say it with me:'],
+    ['hint_pattern_outro', 'what comes next?'],
+    // More or Fewer (4)
+    ['hint_compare_left', 'Count the left plate:'],
+    ['hint_compare_right', 'Now count the right plate:'],
+    ['hint_compare_tap_more', 'Tap the plate with more!'],
+    ['hint_compare_tap_fewer', 'Tap the plate with fewer!'],
+    // Add Together (3)
+    ['hint_add_first', 'Count the first group:'],
+    ['hint_add_then', 'Now count'],
+    ['hint_add_more_fingers', 'more on your fingers!'],
+    // Take Away (3)
+    ['hint_sub_start', 'Start with'],
+    ['hint_sub_faded_out', 'are faded out.'],
+    ['hint_sub_count_left', 'Count the bright ones left!'],
+    // Basket Count (7)
+    ['hint_basket_have', 'You have'],
+    ['hint_basket_inside', 'inside the basket.'],
+    ['hint_basket_add', 'Add'],
+    ['hint_basket_to_reach', 'more to reach'],
+    ['hint_basket_take_out', 'Tap'],
+    ['hint_basket_take_out_end', 'to take them out!'],
+    ['hint_basket_tap_check', 'Now tap the green Check Basket button!'],
+  ];
+
+  return entries.map(([id, text]) => ({
+    id,
+    text,
+    voiceStyle: 'sunny' as VoiceStyle,
+    file: `/audio/voices/${id}.mp3`,
+    sharedFallback: true,
+  }));
 }
 
 function buildShapeClips(): VoiceClipEntry[] {
@@ -535,6 +585,7 @@ export const VOICE_CLIPS: VoiceClipEntry[] = [
   ...buildOrderClips(),
   ...buildTracingClips(),
   ...buildClockClips(),
+  ...buildHintStitchClips(),
 ];
 
 export const ACTIVITY_VOICE_GUIDE_IDS: Record<ActivityId, string> = {
@@ -613,10 +664,12 @@ export function categorizeVoiceClipId(id: string): VoiceClipCategory {
   }
   if (id.startsWith('ui_') || id.startsWith('sticker_')) return 'UI & Sticker Book';
   if (id.startsWith('story_')) return 'Friend Stories';
-  if (id.startsWith('count_')) return 'Basket Count';
+  if (id.startsWith('count_') || id.startsWith('hint_basket_')) return 'Basket Count';
   if (id.startsWith('finger_')) return 'Finger Fun';
-  if (id.startsWith('prompt_compare_')) return 'More or Fewer';
-  if (id === 'prompt_patterns' || id.startsWith('item_')) return 'Patterns';
+  if (id.startsWith('prompt_compare_') || id.startsWith('hint_compare_')) return 'More or Fewer';
+  if (id.startsWith('hint_add_')) return 'Add Together';
+  if (id.startsWith('hint_sub_')) return 'Take Away';
+  if (id === 'prompt_patterns' || id.startsWith('item_') || id.startsWith('items_') || id.startsWith('hint_pattern_')) return 'Patterns';
   if (id.startsWith('shape_')) return 'Shape Match';
   if (id === 'prompt_order' || id.startsWith('order_')) return 'Number Order';
   if (id.startsWith('trace_')) return 'Number Trace';

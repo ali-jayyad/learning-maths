@@ -201,7 +201,9 @@ export function OfflineSettingsPanel({ offline }: OfflineSettingsPanelProps) {
           <div className="flex items-center gap-2">
             <CloudDownload className="w-5 h-5 text-[#0284C7]" strokeWidth={2.5} />
             <h3 className="font-display font-bold text-base text-[#3A2514]">
-              Saved Voices &amp; Quota Reset
+              {voicesHostedCount < voicesTotalCount
+                ? 'Saved Voices & Quota Reset'
+                : 'Saved Offline Voices'}
             </h3>
           </div>
           <span className="font-display font-bold text-sm text-[#0369A1] tabular-nums">

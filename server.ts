@@ -746,6 +746,18 @@ async function startServer() {
         next(err);
       }
     });
+    // Serve dynamically saved voices directly from disk before Vite middleware (watch=null disables public dir refresh)
+    app.use(
+      '/audio/voices',
+      express.static(PUBLIC_VOICES_DIR),
+      (req, res, next) => {
+        if (req.path.endsWith('.mp3')) {
+          res.status(404).end();
+          return;
+        }
+        next();
+      }
+    );
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
@@ -772,6 +784,7 @@ async function startServer() {
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Sunny Paws Math server listening on http://localhost:${PORT}`);
+    writeStaticVoiceManifest();
     // Gently check for missing pre-saved voice clips after startup (honors saved quota cooldown)
     const state = getCurrentVoiceSyncState();
     if (state.missingIds.length === 0) {

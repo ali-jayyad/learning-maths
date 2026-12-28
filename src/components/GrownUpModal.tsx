@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Award,
   Bell,
@@ -7,7 +7,6 @@ import {
   HardDrive,
   Lock,
   Music,
-  Play,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -27,8 +26,6 @@ import {
   STICKERS,
   ThemeId,
   THEMES,
-  VOICE_STYLES,
-  VoiceStyle,
 } from '../game/catalog';
 import { generateParentGate, PlayerProgress } from '../game/mathLogic';
 import { KidProfile, MAX_PROFILES } from '../game/profiles';
@@ -51,8 +48,6 @@ interface GrownUpModalProps {
   onToggleVoice: () => void;
   onToggleSound: () => void;
   onToggleMusic: () => void;
-  onChangeVoiceStyle: (style: VoiceStyle) => void;
-  onTestVoice: (style: VoiceStyle) => void;
   onResetProgress: () => void;
 }
 
@@ -84,8 +79,6 @@ export function GrownUpModal({
   onToggleVoice,
   onToggleSound,
   onToggleMusic,
-  onChangeVoiceStyle,
-  onTestVoice,
   onResetProgress,
 }: GrownUpModalProps) {
   const [gate] = useState(() => generateParentGate());
@@ -101,6 +94,14 @@ export function GrownUpModal({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'overview' | 'offline'>('overview');
   const offline = useOfflineDownloads();
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onClose]);
 
   const totalSolved = ALL_ACTIVITIES.reduce(
     (sum, id) => sum + (progress.completedByActivity[id] ?? 0),
@@ -123,6 +124,9 @@ export function GrownUpModal({
       aria-modal="true"
       aria-label="Grown-Up Corner"
       data-testid="grownup-modal"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
       <div className="relative w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-[32px] bg-[#FFFDF8] border-4 border-[#E9D7BC] shadow-[0_12px_36px_rgba(46,30,18,0.28)] p-6 sm:p-7 anim-pop-in">
         <button
@@ -147,7 +151,7 @@ export function GrownUpModal({
             </p>
 
             <div className="mt-5 font-display font-bold text-4xl text-[#312E81] tabular-nums">
-              {gate.a} + {gate.b} = ?
+              {gate.a} + {gate.b} + {gate.c} = ?
             </div>
 
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
@@ -352,16 +356,24 @@ export function GrownUpModal({
                               value={editName}
                               maxLength={18}
                               onChange={(e) => setEditName(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && editName.trim()) {
+                                  onUpdateProfile(p.id, editName, editAvatar);
+                                  setEditingId(null);
+                                }
+                              }}
                               className="flex-1 px-3 py-1.5 rounded-xl border-2 border-[#D8BE99] font-bold text-sm text-[#3A2514]"
                               placeholder="Kid's name"
                             />
                             <button
                               type="button"
+                              disabled={!editName.trim()}
                               onClick={() => {
+                                if (!editName.trim()) return;
                                 onUpdateProfile(p.id, editName, editAvatar);
                                 setEditingId(null);
                               }}
-                              className="px-3 py-1.5 rounded-xl bg-[#10B981] text-white font-display font-bold text-xs cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl bg-[#10B981] text-white font-display font-bold text-xs cursor-pointer disabled:opacity-50"
                             >
                               Save
                             </button>
@@ -414,7 +426,11 @@ export function GrownUpModal({
                           {!isCurrent && (
                             <button
                               type="button"
-                              onClick={() => onSelectProfile(p.id)}
+                              onClick={() => {
+                                setConfirmDeleteId(null);
+                                setEditingId(null);
+                                onSelectProfile(p.id);
+                              }}
                               className="px-2.5 py-1 rounded-xl bg-[#EEF2FF] text-[#3730A3] font-display font-bold text-xs cursor-pointer"
                             >
                               Switch
@@ -423,6 +439,7 @@ export function GrownUpModal({
                           <button
                             type="button"
                             onClick={() => {
+                              setConfirmDeleteId(null);
                               setEditingId(p.id);
                               setEditName(p.name);
                               setEditAvatar(p.avatar);
@@ -468,19 +485,26 @@ export function GrownUpModal({
                       value={newName}
                       maxLength={18}
                       onChange={(e) => setNewName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && newName.trim()) {
+                          onAddProfile(newName.trim(), newAvatar, newTheme);
+                          setNewName('');
+                        }
+                      }}
                       placeholder="Add another child (e.g. Maya)"
                       aria-label="New kid profile name"
                       className="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-white border-2 border-[#D8BE99] font-bold text-sm text-[#3A2514]"
                     />
                     <button
                       type="button"
+                      disabled={!newName.trim()}
                       onClick={() => {
                         const trimmed = newName.trim();
                         if (!trimmed) return;
                         onAddProfile(trimmed, newAvatar, newTheme);
                         setNewName('');
                       }}
-                      className="toy-btn flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#4F46E5] text-white font-display font-bold text-sm cursor-pointer"
+                      className="toy-btn flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#4F46E5] text-white font-display font-bold text-sm cursor-pointer disabled:opacity-50"
                     >
                       <Plus className="w-4 h-4" />
                       <span>Add Kid</span>
@@ -589,7 +613,7 @@ export function GrownUpModal({
             <h3 className="font-display font-bold text-lg text-[#3A2514] mb-3">
               Sound &amp; Music Settings
             </h3>
-            <div className="flex flex-wrap gap-2.5 mb-5">
+            <div className="flex flex-wrap gap-2.5 mb-6">
               <button
                 type="button"
                 onClick={onToggleVoice}
@@ -632,47 +656,6 @@ export function GrownUpModal({
                 <Bell className="w-5 h-5" />
                 <span>Sound Effects: {progress.soundEnabled ? 'On' : 'Off'}</span>
               </button>
-            </div>
-
-            {/* Friendly Voice Style */}
-            <div className="mb-6">
-              <div className="flex items-center justify-between gap-2 mb-2.5">
-                <h3 className="font-display font-bold text-lg text-[#3A2514]">
-                  Friendly Narrator Voice
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => onTestVoice(progress.voiceStyle)}
-                  className="toy-btn flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#F97316] text-white font-display font-bold text-xs shadow-[0_3px_0_#C2410C] cursor-pointer"
-                >
-                  <Play className="w-3.5 h-3.5 fill-white" />
-                  <span>Try Voice</span>
-                </button>
-              </div>
-              <div className="grid grid-cols-3 gap-2.5">
-                {VOICE_STYLES.map((preset) => {
-                  const active = progress.voiceStyle === preset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => onChangeVoiceStyle(preset.id)}
-                      className={`toy-btn rounded-2xl p-2.5 text-center border-2 cursor-pointer ${
-                        active
-                          ? 'bg-[#E0F2FE] border-[#38BDF8] text-[#0C4A6E]'
-                          : 'bg-[#FAF6EE] border-[#E9DFC9] text-[#5C442E]'
-                      }`}
-                    >
-                      <div className="font-display font-bold text-sm">
-                        {preset.label}
-                      </div>
-                      <div className="text-xs font-bold opacity-80">
-                        {preset.description}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
             </div>
 
             {/* Reset Progress */}

@@ -12,6 +12,7 @@ import {
   ROUND_LENGTH,
   ROUND_TROPHY_BONUS,
 } from '../game/mathLogic';
+import { buildBasketHintSequence, HINT_VOCABULARY_CLIP_IDS } from '../game/hintSequences';
 import { useVoiceHintSync } from '../hooks/useVoiceHintSync';
 import {
   CollectibleItemSvg,
@@ -28,6 +29,7 @@ import {
   playGentleRetrySfx,
   playPopSfx,
   playSuccessChimeSfx,
+  preloadVoiceClipsByIds,
   speakFeedback,
   speakGameIntro,
   speakText,
@@ -100,17 +102,30 @@ export function CountingBasketScreen({
   const basketItems = tokens.filter((t) => t.inBasket);
   const outsideItems = tokens.filter((t) => !t.inBasket);
   const countInBasket = basketItems.length;
-  const basketHintPhase = getHintPhaseByWeights(
-    hintSync.progress ?? -1,
-    hintMode === 'check' ? [0.4, 0.6] : [0.34, 0.66],
-    hintSync.isActive && hintMode !== null
-  );
+  const basketHintPhase =
+    hintSync.activeItemIndex !== null && hintMode !== null
+      ? hintMode === 'check'
+        ? hintSync.activeItemIndex <= 1
+          ? 0
+          : 1
+        : hintSync.activeItemIndex <= 2
+          ? 0
+          : 1
+      : getHintPhaseByWeights(
+          hintSync.progress ?? -1,
+          hintMode === 'check' ? [0.4, 0.6] : [0.34, 0.66],
+          hintSync.isActive && hintMode !== null
+        );
   const activeHintTarget =
     basketHintPhase === 0
       ? 'count'
       : basketHintPhase === 1
         ? hintMode
         : 'none';
+
+  useEffect(() => {
+    void preloadVoiceClipsByIds(HINT_VOCABULARY_CLIP_IDS);
+  }, []);
 
   useEffect(() => {
     setDifficulty(initialDifficulty);
@@ -271,14 +286,12 @@ export function CountingBasketScreen({
 
   const handleHint = () => {
     if (status === 'success') return;
-    const diff = round.target - countInBasket;
-    const mode: 'add' | 'remove' | 'check' =
-      diff === 0 ? 'check' : diff > 0 ? 'add' : 'remove';
+    const seq = buildBasketHintSequence(countInBasket, round.target, round.item);
     const hint = buildStepHint();
-    setHintMode(mode);
+    setHintMode(seq.mode);
     setMood('hint');
     setFeedbackMsg(hint);
-    hintSync.playHint(hint);
+    hintSync.playHintSequence(seq.items, hint);
   };
 
   const handleCheckBasket = () => {
@@ -327,11 +340,11 @@ export function CountingBasketScreen({
       playGentleRetrySfx(soundEnabled);
       setStatus('retry');
       setMood('encourage');
-      const diff = round.target - countInBasket;
-      setHintMode(diff === 0 ? 'check' : diff > 0 ? 'add' : 'remove');
+      const seq = buildBasketHintSequence(countInBasket, round.target, round.item);
+      setHintMode(seq.mode);
       const hint = buildStepHint();
       setFeedbackMsg(hint);
-      hintSync.playRetryWithHint(hint, voiceEnabled);
+      hintSync.playRetryWithHintSequence(seq.items, hint, voiceEnabled);
     }
   };
 

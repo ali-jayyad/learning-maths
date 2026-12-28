@@ -80,6 +80,7 @@ export interface OrderRound {
 export interface ParentGateChallenge {
   a: number;
   b: number;
+  c: number;
   answer: number;
   choices: number[];
 }
@@ -510,9 +511,10 @@ export function generateOrderRound(
 export function generateParentGate(rng: RngFn = Math.random): ParentGateChallenge {
   const a = randomInt(6, 12, rng);
   const b = randomInt(4, 9, rng);
-  const answer = a + b;
-  const choices = buildAnswerChoices(answer, answer - 5, answer + 5, 4, rng);
-  return { a, b, answer, choices };
+  const c = randomInt(3, 9, rng);
+  const answer = a + b + c;
+  const choices = buildAnswerChoices(answer, answer - 6, answer + 6, 4, rng);
+  return { a, b, c, answer, choices };
 }
 
 export function formatClockDigital(hour: number, minute: number): string {

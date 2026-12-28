@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import {
   ActivityId,
   AnimalId,
@@ -6,8 +6,6 @@ import {
   ScreenId,
   STICKERS,
   ThemeId,
-  VOICE_STYLES,
-  VoiceStyle,
 } from './game/catalog';
 import {
   ActivityDifficulty,
@@ -35,21 +33,23 @@ import {
 } from './game/profiles';
 import { PlayHeader } from './components/PlayHeader';
 import { ConfettiBurst } from './components/ConfettiBurst';
-import { GrownUpModal } from './components/GrownUpModal';
-import { ProfileSwitcherModal } from './components/ProfileSwitcherModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { TitleScreen } from './screens/TitleScreen';
-import { HubScreen } from './screens/HubScreen';
-import { CountingBasketScreen } from './screens/CountingBasketScreen';
-import { FingerCountingScreen } from './screens/FingerCountingScreen';
-import { MathQuizScreen } from './screens/MathQuizScreen';
-import { CompareScreen } from './screens/CompareScreen';
-import { PatternsScreen } from './screens/PatternsScreen';
-import { ShapesScreen } from './screens/ShapesScreen';
-import { OrderScreen } from './screens/OrderScreen';
-import { NumberTraceScreen } from './screens/NumberTraceScreen';
-import { SunnyClockScreen } from './screens/SunnyClockScreen';
-import { StickerBookScreen } from './screens/StickerBookScreen';
+import {
+  CompareScreen,
+  CountingBasketScreen,
+  FingerCountingScreen,
+  GrownUpModal,
+  HubScreen,
+  MathQuizScreen,
+  NumberTraceScreen,
+  OrderScreen,
+  PatternsScreen,
+  ProfileSwitcherModal,
+  ShapesScreen,
+  StickerBookScreen,
+  SunnyClockScreen,
+} from './utils/lazyModules';
 import {
   playPopSfx,
   playStickerUnlockSfx,
@@ -256,20 +256,6 @@ export default function App() {
     updateProgress((prev) => ({ ...prev, musicEnabled: !prev.musicEnabled }));
   };
 
-  const handleChangeVoiceStyle = (style: VoiceStyle) => {
-    setVoiceStyle(style);
-    updateProgress((prev) => ({ ...prev, voiceStyle: style }));
-    const preset = VOICE_STYLES.find((v) => v.id === style);
-    if (preset) {
-      speakText(preset.sample, true, { voiceStyle: style });
-    }
-  };
-
-  const handleTestVoice = (style: VoiceStyle) => {
-    const preset = VOICE_STYLES.find((v) => v.id === style) ?? VOICE_STYLES[0];
-    speakText(preset.sample, true, { voiceStyle: preset.id });
-  };
-
   const handleResetProgress = () => {
     const fresh = createInitialProgress();
     commitStore(updateActiveProfileProgress(storeRef.current, fresh));
@@ -380,32 +366,34 @@ export default function App() {
       )}
 
       {showProfiles && (
-        <ProfileSwitcherModal
-          profiles={store.profiles}
-          activeProfileId={store.activeProfileId}
-          onSelectProfile={handleSelectProfile}
-          onClose={() => setShowProfiles(false)}
-        />
+        <Suspense fallback={null}>
+          <ProfileSwitcherModal
+            profiles={store.profiles}
+            activeProfileId={store.activeProfileId}
+            onSelectProfile={handleSelectProfile}
+            onClose={() => setShowProfiles(false)}
+          />
+        </Suspense>
       )}
 
       {showGrownUps && (
-        <GrownUpModal
-          profiles={store.profiles}
-          activeProfile={activeProfile}
-          progress={progress}
-          onClose={() => setShowGrownUps(false)}
-          onSelectProfile={handleSelectProfile}
-          onAddProfile={handleAddProfile}
-          onUpdateProfile={handleUpdateProfile}
-          onDeleteProfile={handleDeleteProfile}
-          onChangeTheme={handleChangeTheme}
-          onToggleVoice={handleToggleVoice}
-          onToggleSound={handleToggleSound}
-          onToggleMusic={handleToggleMusic}
-          onChangeVoiceStyle={handleChangeVoiceStyle}
-          onTestVoice={handleTestVoice}
-          onResetProgress={handleResetProgress}
-        />
+        <Suspense fallback={null}>
+          <GrownUpModal
+            profiles={store.profiles}
+            activeProfile={activeProfile}
+            progress={progress}
+            onClose={() => setShowGrownUps(false)}
+            onSelectProfile={handleSelectProfile}
+            onAddProfile={handleAddProfile}
+            onUpdateProfile={handleUpdateProfile}
+            onDeleteProfile={handleDeleteProfile}
+            onChangeTheme={handleChangeTheme}
+            onToggleVoice={handleToggleVoice}
+            onToggleSound={handleToggleSound}
+            onToggleMusic={handleToggleMusic}
+            onResetProgress={handleResetProgress}
+          />
+        </Suspense>
       )}
 
       {screen === 'title' ? (
@@ -447,196 +435,206 @@ export default function App() {
             onToggleControls={() => setShowGameControls(!showGameControls)}
           />
 
-          {screen === 'hub' && (
-            <HubScreen
-              activeName={activeProfile.name}
-              theme={progress.theme}
-              progress={progress}
-              onSelectActivity={(act) => navigate(act)}
-              onOpenStickers={() => navigate('stickers')}
-              onSpeakWelcome={() =>
-                speakSequence([{ clipId: 'ui_hub_listen_games' }], true)
-              }
-            />
-          )}
+          <Suspense
+            fallback={
+              <div className="flex-1 flex items-center justify-center p-8">
+                <div className="px-6 py-3 rounded-2xl bg-[#FFFDF8]/90 border-2 border-[#E6DAC5] font-display font-bold text-[#6B5038] shadow-sm">
+                  Loading sunny meadow…
+                </div>
+              </div>
+            }
+          >
+            {screen === 'hub' && (
+              <HubScreen
+                activeName={activeProfile.name}
+                theme={progress.theme}
+                progress={progress}
+                onSelectActivity={(act) => navigate(act)}
+                onOpenStickers={() => navigate('stickers')}
+                onSpeakWelcome={() =>
+                  speakSequence([{ clipId: 'ui_hub_listen_games' }], true)
+                }
+              />
+            )}
 
-          {screen === 'tracing' && (
-            <NumberTraceScreen
-              key={`tracing-${activeProfile.id}`}
-              initialDifficulty={progress.activityDifficulty.tracing}
-              voiceEnabled={progress.voiceEnabled}
-              soundEnabled={progress.soundEnabled}
-              audioControls={audioControls}
-              showControls={showGameControls}
-              onToggleControls={() => setShowGameControls(!showGameControls)}
-              onChangeDifficulty={(d) => handleChangeDifficulty('tracing', d)}
-              onRoundComplete={(s) => handleRoundComplete('tracing', s)}
-              onGoHub={() => navigate('hub')}
-            />
-          )}
+            {screen === 'tracing' && (
+              <NumberTraceScreen
+                key={`tracing-${activeProfile.id}`}
+                initialDifficulty={progress.activityDifficulty.tracing}
+                voiceEnabled={progress.voiceEnabled}
+                soundEnabled={progress.soundEnabled}
+                audioControls={audioControls}
+                showControls={showGameControls}
+                onToggleControls={() => setShowGameControls(!showGameControls)}
+                onChangeDifficulty={(d) => handleChangeDifficulty('tracing', d)}
+                onRoundComplete={(s) => handleRoundComplete('tracing', s)}
+                onGoHub={() => navigate('hub')}
+              />
+            )}
 
-          {screen === 'clock' && (
-            <SunnyClockScreen
-              key={`clock-${activeProfile.id}`}
-              initialDifficulty={progress.activityDifficulty.clock}
-              voiceEnabled={progress.voiceEnabled}
-              soundEnabled={progress.soundEnabled}
-              audioControls={audioControls}
-              showControls={showGameControls}
-              onToggleControls={() => setShowGameControls(!showGameControls)}
-              onChangeDifficulty={(d) => handleChangeDifficulty('clock', d)}
-              onRoundComplete={(s) => handleRoundComplete('clock', s)}
-              onGentleRetry={() => handleGentleRetry('clock')}
-              onGoHub={() => navigate('hub')}
-            />
-          )}
+            {screen === 'clock' && (
+              <SunnyClockScreen
+                key={`clock-${activeProfile.id}`}
+                initialDifficulty={progress.activityDifficulty.clock}
+                voiceEnabled={progress.voiceEnabled}
+                soundEnabled={progress.soundEnabled}
+                audioControls={audioControls}
+                showControls={showGameControls}
+                onToggleControls={() => setShowGameControls(!showGameControls)}
+                onChangeDifficulty={(d) => handleChangeDifficulty('clock', d)}
+                onRoundComplete={(s) => handleRoundComplete('clock', s)}
+                onGentleRetry={() => handleGentleRetry('clock')}
+                onGoHub={() => navigate('hub')}
+              />
+            )}
 
-          {screen === 'counting' && (
-            <CountingBasketScreen
-              key={`counting-${activeProfile.id}`}
-              initialDifficulty={progress.activityDifficulty.counting}
-              voiceEnabled={progress.voiceEnabled}
-              soundEnabled={progress.soundEnabled}
-              audioControls={audioControls}
-              showControls={showGameControls}
-              onToggleControls={() => setShowGameControls(!showGameControls)}
-              onChangeDifficulty={(d) => handleChangeDifficulty('counting', d)}
-              onRoundComplete={(s) => handleRoundComplete('counting', s)}
-              onGoHub={() => navigate('hub')}
-            />
-          )}
+            {screen === 'counting' && (
+              <CountingBasketScreen
+                key={`counting-${activeProfile.id}`}
+                initialDifficulty={progress.activityDifficulty.counting}
+                voiceEnabled={progress.voiceEnabled}
+                soundEnabled={progress.soundEnabled}
+                audioControls={audioControls}
+                showControls={showGameControls}
+                onToggleControls={() => setShowGameControls(!showGameControls)}
+                onChangeDifficulty={(d) => handleChangeDifficulty('counting', d)}
+                onRoundComplete={(s) => handleRoundComplete('counting', s)}
+                onGoHub={() => navigate('hub')}
+              />
+            )}
 
-          {screen === 'fingers' && (
-            <FingerCountingScreen
-              key={`fingers-${activeProfile.id}`}
-              voiceEnabled={progress.voiceEnabled}
-              soundEnabled={progress.soundEnabled}
-              audioControls={audioControls}
-              showControls={showGameControls}
-              onToggleControls={() => setShowGameControls(!showGameControls)}
-              onRoundComplete={(s) => handleRoundComplete('fingers', s)}
-              onGentleRetry={() => handleGentleRetry('fingers')}
-              onGoHub={() => navigate('hub')}
-            />
-          )}
+            {screen === 'fingers' && (
+              <FingerCountingScreen
+                key={`fingers-${activeProfile.id}`}
+                voiceEnabled={progress.voiceEnabled}
+                soundEnabled={progress.soundEnabled}
+                audioControls={audioControls}
+                showControls={showGameControls}
+                onToggleControls={() => setShowGameControls(!showGameControls)}
+                onRoundComplete={(s) => handleRoundComplete('fingers', s)}
+                onGentleRetry={() => handleGentleRetry('fingers')}
+                onGoHub={() => navigate('hub')}
+              />
+            )}
 
-          {screen === 'addition' && (
-            <MathQuizScreen
-              key={`addition-${activeProfile.id}`}
-              operation="add"
-              initialDifficulty={progress.activityDifficulty.addition}
-              voiceEnabled={progress.voiceEnabled}
-              soundEnabled={progress.soundEnabled}
-              audioControls={audioControls}
-              showControls={showGameControls}
-              onToggleControls={() => setShowGameControls(!showGameControls)}
-              onChangeDifficulty={(d) => handleChangeDifficulty('addition', d)}
-              onRoundComplete={(s) => handleRoundComplete('addition', s)}
-              onGentleRetry={() => handleGentleRetry('addition')}
-              onGoHub={() => navigate('hub')}
-            />
-          )}
+            {screen === 'addition' && (
+              <MathQuizScreen
+                key={`addition-${activeProfile.id}`}
+                operation="add"
+                initialDifficulty={progress.activityDifficulty.addition}
+                voiceEnabled={progress.voiceEnabled}
+                soundEnabled={progress.soundEnabled}
+                audioControls={audioControls}
+                showControls={showGameControls}
+                onToggleControls={() => setShowGameControls(!showGameControls)}
+                onChangeDifficulty={(d) => handleChangeDifficulty('addition', d)}
+                onRoundComplete={(s) => handleRoundComplete('addition', s)}
+                onGentleRetry={() => handleGentleRetry('addition')}
+                onGoHub={() => navigate('hub')}
+              />
+            )}
 
-          {screen === 'subtraction' && (
-            <MathQuizScreen
-              key={`subtraction-${activeProfile.id}`}
-              operation="sub"
-              initialDifficulty={progress.activityDifficulty.subtraction}
-              voiceEnabled={progress.voiceEnabled}
-              soundEnabled={progress.soundEnabled}
-              audioControls={audioControls}
-              showControls={showGameControls}
-              onToggleControls={() => setShowGameControls(!showGameControls)}
-              onChangeDifficulty={(d) => handleChangeDifficulty('subtraction', d)}
-              onRoundComplete={(s) => handleRoundComplete('subtraction', s)}
-              onGentleRetry={() => handleGentleRetry('subtraction')}
-              onGoHub={() => navigate('hub')}
-            />
-          )}
+            {screen === 'subtraction' && (
+              <MathQuizScreen
+                key={`subtraction-${activeProfile.id}`}
+                operation="sub"
+                initialDifficulty={progress.activityDifficulty.subtraction}
+                voiceEnabled={progress.voiceEnabled}
+                soundEnabled={progress.soundEnabled}
+                audioControls={audioControls}
+                showControls={showGameControls}
+                onToggleControls={() => setShowGameControls(!showGameControls)}
+                onChangeDifficulty={(d) => handleChangeDifficulty('subtraction', d)}
+                onRoundComplete={(s) => handleRoundComplete('subtraction', s)}
+                onGentleRetry={() => handleGentleRetry('subtraction')}
+                onGoHub={() => navigate('hub')}
+              />
+            )}
 
-          {screen === 'compare' && (
-            <CompareScreen
-              key={`compare-${activeProfile.id}`}
-              initialDifficulty={progress.activityDifficulty.compare}
-              voiceEnabled={progress.voiceEnabled}
-              soundEnabled={progress.soundEnabled}
-              audioControls={audioControls}
-              showControls={showGameControls}
-              onToggleControls={() => setShowGameControls(!showGameControls)}
-              onChangeDifficulty={(d) => handleChangeDifficulty('compare', d)}
-              onRoundComplete={(s) => handleRoundComplete('compare', s)}
-              onGentleRetry={() => handleGentleRetry('compare')}
-              onGoHub={() => navigate('hub')}
-            />
-          )}
+            {screen === 'compare' && (
+              <CompareScreen
+                key={`compare-${activeProfile.id}`}
+                initialDifficulty={progress.activityDifficulty.compare}
+                voiceEnabled={progress.voiceEnabled}
+                soundEnabled={progress.soundEnabled}
+                audioControls={audioControls}
+                showControls={showGameControls}
+                onToggleControls={() => setShowGameControls(!showGameControls)}
+                onChangeDifficulty={(d) => handleChangeDifficulty('compare', d)}
+                onRoundComplete={(s) => handleRoundComplete('compare', s)}
+                onGentleRetry={() => handleGentleRetry('compare')}
+                onGoHub={() => navigate('hub')}
+              />
+            )}
 
-          {screen === 'patterns' && (
-            <PatternsScreen
-              key={`patterns-${activeProfile.id}`}
-              initialDifficulty={progress.activityDifficulty.patterns}
-              voiceEnabled={progress.voiceEnabled}
-              soundEnabled={progress.soundEnabled}
-              audioControls={audioControls}
-              showControls={showGameControls}
-              onToggleControls={() => setShowGameControls(!showGameControls)}
-              onChangeDifficulty={(d) => handleChangeDifficulty('patterns', d)}
-              onRoundComplete={(s) => handleRoundComplete('patterns', s)}
-              onGentleRetry={() => handleGentleRetry('patterns')}
-              onGoHub={() => navigate('hub')}
-            />
-          )}
+            {screen === 'patterns' && (
+              <PatternsScreen
+                key={`patterns-${activeProfile.id}`}
+                initialDifficulty={progress.activityDifficulty.patterns}
+                voiceEnabled={progress.voiceEnabled}
+                soundEnabled={progress.soundEnabled}
+                audioControls={audioControls}
+                showControls={showGameControls}
+                onToggleControls={() => setShowGameControls(!showGameControls)}
+                onChangeDifficulty={(d) => handleChangeDifficulty('patterns', d)}
+                onRoundComplete={(s) => handleRoundComplete('patterns', s)}
+                onGentleRetry={() => handleGentleRetry('patterns')}
+                onGoHub={() => navigate('hub')}
+              />
+            )}
 
-          {screen === 'shapes' && (
-            <ShapesScreen
-              key={`shapes-${activeProfile.id}`}
-              initialDifficulty={progress.activityDifficulty.shapes}
-              voiceEnabled={progress.voiceEnabled}
-              soundEnabled={progress.soundEnabled}
-              audioControls={audioControls}
-              showControls={showGameControls}
-              onToggleControls={() => setShowGameControls(!showGameControls)}
-              onChangeDifficulty={(d) => handleChangeDifficulty('shapes', d)}
-              onRoundComplete={(s) => handleRoundComplete('shapes', s)}
-              onGentleRetry={() => handleGentleRetry('shapes')}
-              onGoHub={() => navigate('hub')}
-            />
-          )}
+            {screen === 'shapes' && (
+              <ShapesScreen
+                key={`shapes-${activeProfile.id}`}
+                initialDifficulty={progress.activityDifficulty.shapes}
+                voiceEnabled={progress.voiceEnabled}
+                soundEnabled={progress.soundEnabled}
+                audioControls={audioControls}
+                showControls={showGameControls}
+                onToggleControls={() => setShowGameControls(!showGameControls)}
+                onChangeDifficulty={(d) => handleChangeDifficulty('shapes', d)}
+                onRoundComplete={(s) => handleRoundComplete('shapes', s)}
+                onGentleRetry={() => handleGentleRetry('shapes')}
+                onGoHub={() => navigate('hub')}
+              />
+            )}
 
-          {screen === 'order' && (
-            <OrderScreen
-              key={`order-${activeProfile.id}`}
-              initialDifficulty={progress.activityDifficulty.order}
-              voiceEnabled={progress.voiceEnabled}
-              soundEnabled={progress.soundEnabled}
-              audioControls={audioControls}
-              showControls={showGameControls}
-              onToggleControls={() => setShowGameControls(!showGameControls)}
-              onChangeDifficulty={(d) => handleChangeDifficulty('order', d)}
-              onRoundComplete={(s) => handleRoundComplete('order', s)}
-              onGentleRetry={() => handleGentleRetry('order')}
-              onGoHub={() => navigate('hub')}
-            />
-          )}
+            {screen === 'order' && (
+              <OrderScreen
+                key={`order-${activeProfile.id}`}
+                initialDifficulty={progress.activityDifficulty.order}
+                voiceEnabled={progress.voiceEnabled}
+                soundEnabled={progress.soundEnabled}
+                audioControls={audioControls}
+                showControls={showGameControls}
+                onToggleControls={() => setShowGameControls(!showGameControls)}
+                onChangeDifficulty={(d) => handleChangeDifficulty('order', d)}
+                onRoundComplete={(s) => handleRoundComplete('order', s)}
+                onGentleRetry={() => handleGentleRetry('order')}
+                onGoHub={() => navigate('hub')}
+              />
+            )}
 
-          {screen === 'stickers' && (
-            <StickerBookScreen
-              kidName={activeProfile.name}
-              theme={progress.theme}
-              progress={progress}
-              onToggleStickerOnScene={(id) =>
-                updateProgress((prev) => toggleStickerPlacement(prev, id))
-              }
-              onMoveSticker={(id, x, y) =>
-                updateProgress((prev) => movePlacedSticker(prev, id, x, y))
-              }
-              onAddCustomSticker={(sticker) =>
-                updateProgress((prev) => addCustomSticker(prev, sticker))
-              }
-              onDeleteCustomSticker={(id) =>
-                updateProgress((prev) => deleteCustomSticker(prev, id))
-              }
-            />
-          )}
+            {screen === 'stickers' && (
+              <StickerBookScreen
+                kidName={activeProfile.name}
+                theme={progress.theme}
+                progress={progress}
+                onToggleStickerOnScene={(id) =>
+                  updateProgress((prev) => toggleStickerPlacement(prev, id))
+                }
+                onMoveSticker={(id, x, y) =>
+                  updateProgress((prev) => movePlacedSticker(prev, id, x, y))
+                }
+                onAddCustomSticker={(sticker) =>
+                  updateProgress((prev) => addCustomSticker(prev, sticker))
+                }
+                onDeleteCustomSticker={(id) =>
+                  updateProgress((prev) => deleteCustomSticker(prev, id))
+                }
+              />
+            )}
+          </Suspense>
         </>
       )}
     </div>

@@ -160,10 +160,11 @@ test('generateOrderRound returns sorted targets and shuffled unique stones', () 
   }
 });
 
-test('generateParentGate produces solvable addition challenge with answer in choices', () => {
+test('generateParentGate produces solvable three-number addition challenge with answer in choices', () => {
   const rng = seededRng(88);
   const gate = generateParentGate(rng);
-  assert.equal(gate.a + gate.b, gate.answer);
+  assert.ok(gate.c >= 3 && gate.c <= 9);
+  assert.equal(gate.a + gate.b + gate.c, gate.answer);
   assert.ok(gate.choices.includes(gate.answer));
   assert.equal(new Set(gate.choices).size, 4);
 });
@@ -780,7 +781,7 @@ test('tracingPaths rejects incomplete strokes, verifies all strokes/endpoints, a
 import fs from 'node:fs';
 import path from 'node:path';
 
-test('all 65 bundled voice MP3 files exist, full 346-clip catalog has unique keys, and missing voice specs report exact filenames', () => {
+test('all 65 bundled voice MP3 files exist, full 371-clip catalog has unique keys, and missing voice specs report exact filenames', () => {
   const voicesDir = path.resolve(process.cwd(), 'public', 'audio', 'voices');
   const manifestPath = path.join(voicesDir, 'manifest.json');
   assert.ok(fs.existsSync(manifestPath), 'manifest.json missing');
@@ -788,7 +789,7 @@ test('all 65 bundled voice MP3 files exist, full 346-clip catalog has unique key
     savedIds: string[];
     totalCount: number;
   };
-  assert.equal(VOICE_CLIPS.length, 346);
+  assert.equal(VOICE_CLIPS.length, 371);
   assert.equal(manifest.totalCount, VOICE_CLIPS.length);
   assert.ok(manifest.savedIds.length >= BUNDLED_VOICE_IDS.length);
 
@@ -818,7 +819,7 @@ test('all 65 bundled voice MP3 files exist, full 346-clip catalog has unique key
 
   const markdownWithMissing = buildMissingVoicesMarkdown(new Set(BUNDLED_VOICE_IDS));
   assert.ok(markdownWithMissing.includes('`ui_next_reminder.mp3`'));
-  assert.ok(markdownWithMissing.includes('Remaining Missing Clips**: 281'));
+  assert.ok(markdownWithMissing.includes('Remaining Missing Clips**: 306'));
 
   const markdownWithoutNext = buildMissingVoicesMarkdown(new Set([...BUNDLED_VOICE_IDS, 'ui_next_reminder']));
   assert.ok(!markdownWithoutNext.includes('`ui_next_reminder.mp3`'));
@@ -915,4 +916,108 @@ test('each home-screen animal friend has 2 unique kindness stories with exact fi
   assert.equal(pickNextStoryIndex(0), 1);
   assert.equal(pickNextStoryIndex(1), 0);
 });
+
+import {
+  buildBasketHintSequence,
+  buildCompareHintSequence,
+  buildMathHintSequence,
+  buildPatternHintSequence,
+  HINT_VOCABULARY_CLIP_IDS,
+} from './hintSequences';
+
+test('composable dynamic hint sequence builders reference valid catalog clip IDs and exact state branches', () => {
+  for (const id of HINT_VOCABULARY_CLIP_IDS) {
+    assert.ok(getVoiceClipById(id), `missing catalog clip ID in HINT_VOCABULARY_CLIP_IDS: ${id}`);
+  }
+
+  const patSeq = buildPatternHintSequence(['apple', 'berry', 'apple']);
+  assert.deepEqual(
+    patSeq.map((s) => s.clipId),
+    ['hint_pattern_intro', 'item_apple', 'item_berry', 'item_apple', 'hint_pattern_outro']
+  );
+
+  const cmpMore = buildCompareHintSequence({
+    mode: 'more',
+    leftCount: 1,
+    rightCount: 4,
+    leftItem: 'apple',
+    rightItem: 'berry',
+    answerSide: 'right',
+    prompt: '',
+    hint: '',
+  });
+  assert.deepEqual(
+    cmpMore.map((s) => s.clipId),
+    [
+      'hint_compare_left',
+      'num_1',
+      'item_apple',
+      'hint_compare_right',
+      'num_4',
+      'items_berry',
+      'hint_compare_tap_more',
+    ]
+  );
+
+  const cmpFewer = buildCompareHintSequence({
+    mode: 'fewer',
+    leftCount: 3,
+    rightCount: 1,
+    leftItem: 'carrot',
+    rightItem: 'acorn',
+    answerSide: 'right',
+    prompt: '',
+    hint: '',
+  });
+  assert.equal(cmpFewer[cmpFewer.length - 1].clipId, 'hint_compare_tap_fewer');
+
+  assert.deepEqual(
+    buildMathHintSequence('add', 2, 3).map((s) => s.clipId),
+    ['hint_add_first', 'num_2', 'hint_add_then', 'num_3', 'hint_add_more_fingers']
+  );
+  assert.deepEqual(
+    buildMathHintSequence('sub', 5, 2).map((s) => s.clipId),
+    ['hint_sub_start', 'num_5', 'num_2', 'hint_sub_faded_out', 'hint_sub_count_left']
+  );
+
+  const bCheck = buildBasketHintSequence(4, 4, 'apple');
+  assert.equal(bCheck.mode, 'check');
+  assert.deepEqual(bCheck.items.map((s) => s.clipId), [
+    'hint_basket_have',
+    'num_4',
+    'hint_basket_tap_check',
+  ]);
+
+  const bAdd = buildBasketHintSequence(2, 5, 'berry');
+  assert.equal(bAdd.mode, 'add');
+  assert.deepEqual(bAdd.items.map((s) => s.clipId), [
+    'hint_basket_have',
+    'num_2',
+    'hint_basket_inside',
+    'hint_basket_add',
+    'num_3',
+    'items_berry',
+    'hint_basket_to_reach',
+    'num_5',
+  ]);
+
+  const bRemove = buildBasketHintSequence(6, 5, 'daisy');
+  assert.equal(bRemove.mode, 'remove');
+  assert.deepEqual(bRemove.items.map((s) => s.clipId), [
+    'hint_basket_have',
+    'num_6',
+    'hint_basket_inside',
+    'hint_basket_take_out',
+    'num_1',
+    'item_daisy',
+    'hint_basket_take_out_end',
+  ]);
+
+  for (const list of [patSeq, cmpMore, cmpFewer, buildMathHintSequence('add', 1, 9), buildMathHintSequence('sub', 7, 3), bCheck.items, bAdd.items, bRemove.items]) {
+    for (const entry of list) {
+      assert.ok(getVoiceClipById(entry.clipId), `unknown clipId: ${entry.clipId}`);
+    }
+  }
+});
+
 
