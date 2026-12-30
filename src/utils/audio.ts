@@ -264,6 +264,13 @@ export function resumeVoiceAudioOnVisibility(): void {
   }
 }
 
+function flushPendingGestureCue(): void {
+  if (!pendingGestureCue || pendingGestureCue.seq !== speakSeq) return;
+  const cue = pendingGestureCue;
+  pendingGestureCue = null;
+  speakSequence(cue.items, true, { ...cue.options, interrupt: false });
+}
+
 /**
  * Unlock Web Audio & playback session synchronously on a trusted user gesture so iOS Safari
  * Home Screen PWAs can play async useEffect intros & stitched voice hints reliably.
@@ -282,6 +289,7 @@ export function unlockVoiceAudio(): void {
         src.start(0);
         if ((ctx.state as string) === 'running') {
           audioUnlockedFromGesture = true;
+          flushPendingGestureCue();
         }
       } catch {
         // Ignore if context is not ready yet
@@ -299,6 +307,8 @@ export function unlockVoiceAudio(): void {
         .catch(() => {});
     } else if (!audioUnlockedFromGesture) {
       playSilentSample();
+    } else {
+      flushPendingGestureCue();
     }
   }
   if (!activeAudioEl) {
@@ -463,6 +473,16 @@ let activeBufferStopCleanup: (() => void) | null = null;
 let activeAbort: AbortController | null = null;
 let fallbackSpeechTimer: number | null = null;
 let activeStorySeq: number | null = null;
+let pendingGestureCue: {
+  seq: number;
+  items: Array<string | { clipId: string; fallbackText?: string }>;
+  options?: {
+    voiceStyle?: VoiceStyle;
+    onItemStart?: (index: number) => void;
+    onItemProgress?: (index: number, fraction: number) => void;
+    onDone?: (outcome: 'played' | 'blocked' | 'failed') => void;
+  };
+} | null = null;
 const storyProgressListeners = new Set<(fraction: number) => void>();
 
 export function subscribeStoryProgress(
@@ -845,6 +865,7 @@ function stopActiveAudioPlayback(): void {
 
 export function stopSpeaking() {
   speakSeq += 1;
+  pendingGestureCue = null;
   if (activeAbort) {
     activeAbort.abort();
     activeAbort = null;
@@ -1136,6 +1157,15 @@ function playAudioUrl(
       audio.onerror = null;
       audio.ontimeupdate = null;
       if (revokeOnFinish) {
+        if (audio.src === url) {
+          try {
+            audio.pause();
+            audio.removeAttribute('src');
+            audio.load();
+          } catch {
+            /* ignore */
+          }
+        }
         try { URL.revokeObjectURL(url); } catch { /* ignore */ }
       }
     };
@@ -1346,6 +1376,7 @@ export function speakSequence(
   enabled: boolean,
   options?: {
     interrupt?: boolean;
+    retryOnGestureIfBlocked?: boolean;
     voiceStyle?: VoiceStyle;
     onItemStart?: (index: number) => void;
     onItemProgress?: (index: number, fraction: number) => void;
@@ -1374,7 +1405,12 @@ export function speakSequence(
         voiceStyle: options?.voiceStyle,
         onProgress: (frac) => options?.onItemProgress?.(i, frac),
       });
-      if (lastOutcome === 'blocked') break;
+      if (lastOutcome === 'blocked') {
+        if (options?.retryOnGestureIfBlocked && seq === speakSeq) {
+          pendingGestureCue = { seq, items: items.slice(i), options };
+        }
+        break;
+      }
     }
     if (seq === speakSeq) options?.onDone?.(lastOutcome);
   })();
@@ -1431,7 +1467,9 @@ export function speakGameIntro(
   if (!enabled || typeof window === 'undefined') return;
   const guideId = ACTIVITY_VOICE_GUIDE_IDS[activityId];
   const promptItems = Array.isArray(firstPrompt) ? firstPrompt : [firstPrompt];
-  speakSequence([{ clipId: guideId }, ...promptItems], true);
+  speakSequence([{ clipId: guideId }, ...promptItems], true, {
+    retryOnGestureIfBlocked: true,
+  });
 }
 
 const checkedStoryAvailability = new Map<string, 'ok' | 'missing'>();

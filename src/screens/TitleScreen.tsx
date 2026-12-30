@@ -4,10 +4,11 @@ import { AnimalId, ANIMALS, ASSETS, ThemeId, THEMES } from '../game/catalog';
 import { FRIEND_STORIES, pickNextStoryIndex } from '../game/friendStories';
 import { FriendStoryPopup } from '../components/FriendStoryPopup';
 import { BrandEmblemSvg } from '../components/StorybookArt';
-import { speakFriendStory, stopSpeaking } from '../utils/audio';
+import { speakFriendStory, speakSequence, stopSpeaking } from '../utils/audio';
 
 interface TitleScreenProps {
   theme: ThemeId;
+  voiceEnabled: boolean;
   musicEnabled: boolean;
   onToggleMusic: () => void;
   onUnlockMusic: () => void;
@@ -18,6 +19,7 @@ interface TitleScreenProps {
 
 export function TitleScreen({
   theme,
+  voiceEnabled,
   musicEnabled,
   onToggleMusic,
   onUnlockMusic,
@@ -34,9 +36,10 @@ export function TitleScreen({
   } | null>(null);
 
   useEffect(() => {
-    return () => {
-      stopSpeaking();
-    };
+    speakSequence([{ clipId: 'ui_title_welcome' }], voiceEnabled, {
+      retryOnGestureIfBlocked: true,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSelectFriendStory = (animalId: AnimalId) => {

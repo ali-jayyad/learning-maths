@@ -1132,6 +1132,23 @@ test('buildMathStorySequence composes valid pre-saved MP3 sequences on disk for 
   }
 });
 
+test('startup voiceEnabled defaults true and all screen guide MP3 clips exist on disk', () => {
+  assert.equal(createInitialProgress().voiceEnabled, true);
+  assert.equal(parseStoredProgress(null).voiceEnabled, true);
+  assert.equal(parseStoredProgress('{}').voiceEnabled, true);
 
-
-
+  const voicesDir = path.resolve(process.cwd(), 'public', 'audio', 'voices');
+  const screenGuideIds = [
+    'ui_title_welcome',
+    'ui_hub_welcome',
+    'ui_hub_listen_games',
+    'ui_sticker_welcome',
+    ...Object.values(ACTIVITY_VOICE_GUIDE_IDS),
+  ];
+  for (const id of screenGuideIds) {
+    assert.ok(getVoiceClipById(id), `missing catalog clip for screen guide ${id}`);
+    const mp3Path = path.join(voicesDir, `${id}.mp3`);
+    assert.ok(fs.existsSync(mp3Path), `missing screen guide MP3 file: ${mp3Path}`);
+    assert.ok(fs.statSync(mp3Path).size > 1000, `empty screen guide MP3 file: ${mp3Path}`);
+  }
+});

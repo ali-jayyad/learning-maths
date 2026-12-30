@@ -97,7 +97,9 @@ export function StickerBookScreen({
   const activeTheme = THEMES[theme];
 
   useEffect(() => {
-    speakSequence([{ clipId: 'ui_sticker_welcome' }], progress.voiceEnabled);
+    speakSequence([{ clipId: 'ui_sticker_welcome' }], progress.voiceEnabled, {
+      retryOnGestureIfBlocked: true,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

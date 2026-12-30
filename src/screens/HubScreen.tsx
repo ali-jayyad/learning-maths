@@ -1,12 +1,14 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Award, Volume2 } from 'lucide-react';
 import { ActivityId, ANIMALS, STICKERS, ThemeId, THEMES } from '../game/catalog';
 import { nextStickerToUnlock, PlayerProgress } from '../game/mathLogic';
 import { StarIcon, StickerIconSvg } from '../components/StorybookArt';
+import { speakSequence } from '../utils/audio';
 
 interface HubScreenProps {
   activeName: string;
   theme: ThemeId;
+  voiceEnabled: boolean;
   progress: PlayerProgress;
   onSelectActivity: (activity: ActivityId) => void;
   onOpenStickers: () => void;
@@ -231,6 +233,7 @@ function ActivityCard({
 export function HubScreen({
   activeName,
   theme,
+  voiceEnabled,
   progress,
   onSelectActivity,
   onOpenStickers,
@@ -241,6 +244,13 @@ export function HubScreen({
   const progressPct = nextSticker
     ? Math.min(100, Math.round((progress.stars / nextSticker.unlockStars) * 100))
     : 100;
+
+  useEffect(() => {
+    speakSequence([{ clipId: 'ui_hub_welcome' }], voiceEnabled, {
+      retryOnGestureIfBlocked: true,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <main className="w-full max-w-6xl mx-auto px-4 sm:px-6 pb-10 pt-2">

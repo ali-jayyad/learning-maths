@@ -416,6 +416,7 @@ export default function App() {
       {screen === 'title' ? (
         <TitleScreen
           theme={progress.theme}
+          voiceEnabled={progress.voiceEnabled}
           musicEnabled={progress.musicEnabled}
           onToggleMusic={handleToggleMusic}
           onUnlockMusic={unlockMusic}
@@ -423,7 +424,6 @@ export default function App() {
           onStart={() => {
             unlockMusic();
             navigate('hub');
-            speakSequence([{ clipId: 'ui_hub_welcome' }], progress.voiceEnabled);
           }}
           onSayHello={() => {
             unlockMusic();
@@ -465,6 +465,7 @@ export default function App() {
               <HubScreen
                 activeName={activeProfile.name}
                 theme={progress.theme}
+                voiceEnabled={progress.voiceEnabled}
                 progress={progress}
                 onSelectActivity={(act) => navigate(act)}
                 onOpenStickers={() => navigate('stickers')}
