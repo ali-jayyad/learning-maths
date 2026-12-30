@@ -231,6 +231,7 @@ export function TitleScreen({
                   <img
                     src={char.image}
                     alt={`${char.name} the ${char.role}`}
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="w-[92%] h-[92%] object-contain"
                   />

@@ -846,7 +846,7 @@ test('background music defaults ON, generates valid audible WAV loop, and bouncy
   const wav = buildMeadowMusicWavBytes();
   assert.equal(String.fromCharCode(wav[0], wav[1], wav[2], wav[3]), 'RIFF');
   assert.equal(String.fromCharCode(wav[8], wav[9], wav[10], wav[11]), 'WAVE');
-  assert.ok(wav.length > 1_000_000);
+  assert.ok(wav.length > 850_000);
   // Ensure audio signal has real audible amplitude (not silence)
   const view = new DataView(wav.buffer, wav.byteOffset, wav.byteLength);
   let maxSample = 0;
@@ -1019,5 +1019,52 @@ test('composable dynamic hint sequence builders reference valid catalog clip IDs
     }
   }
 });
+
+import { extractShellAssetUrlsFromHtml } from '../utils/offlineManager';
+import {
+  areAllClipsSaved,
+  getSavedVoiceIdsSnapshot,
+  unlockVoiceAudio,
+} from '../utils/audio';
+
+test('iOS offline & voice invariants: extractShellAssetUrlsFromHtml verifies bundle scripts/styles and all 371 voice IDs start registered', () => {
+  const html = `
+    <!doctype html>
+    <html>
+      <head>
+        <link rel="icon" href="/icon.svg" />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka" />
+        <link rel="stylesheet" crossorigin href="./assets/index-abc123.css" />
+        <link rel="modulepreload" href="/assets/vendor-def456.js" />
+      </head>
+      <body>
+        <div id="root"></div>
+        <script type="module" src="./assets/index-xyz789.js"></script>
+      </body>
+    </html>
+  `;
+  const extracted = extractShellAssetUrlsFromHtml(html, 'https://example.com/SunnyPaws/index.html');
+  assert.deepEqual(extracted.sort(), [
+    'https://example.com/SunnyPaws/assets/index-abc123.css',
+    'https://example.com/SunnyPaws/assets/index-xyz789.js',
+    'https://example.com/assets/vendor-def456.js',
+  ]);
+  assert.equal(extractShellAssetUrlsFromHtml(html, 'not-a-url').length, 0);
+
+  // Full catalog must be registered synchronously at startup so game voices never stall or drop to Web Speech
+  const snapshot = getSavedVoiceIdsSnapshot();
+  assert.equal(snapshot.length, VOICE_CLIPS.length);
+  assert.ok(snapshot.includes('hint_pattern_intro'));
+  assert.ok(snapshot.includes('count_1_apple'));
+  assert.ok(snapshot.includes('trace_prompt_8'));
+
+  const patHint = buildPatternHintSequence(['apple', 'berry', 'apple']);
+  assert.equal(areAllClipsSaved(patHint), true);
+  assert.equal(areAllClipsSaved([]), false);
+
+  // Safe in Node/SSR environments
+  unlockVoiceAudio();
+});
+
 
 

@@ -163,6 +163,7 @@ export function FriendStoryPopup({
               key={activeFrame.id}
               src={activeFrame.image}
               alt={activeFrame.alt}
+              decoding="async"
               referrerPolicy="no-referrer"
               draggable={false}
               className="w-full h-full object-cover transition-opacity duration-300 ease-out"

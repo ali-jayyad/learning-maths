@@ -164,11 +164,7 @@ export function ShapesScreen({
       setStatus('retry');
       setMood('encourage');
       setWrongChoice(shape);
-      const pickedName =
-        SHAPES_CATALOG.find((s) => s.kind === shape)?.name ?? shape;
-      const article = pickedName === 'Oval' ? 'an' : 'a';
-      const wrongLabel = `That is ${article} ${pickedName}.`;
-      setFeedback(`${wrongLabel} ${round.hint}`);
+      setFeedback('');
       hintSync.playRetryWithHint(round.hint, voiceEnabled);
     }
   };

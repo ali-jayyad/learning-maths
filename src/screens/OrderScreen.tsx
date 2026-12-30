@@ -173,7 +173,7 @@ export function OrderScreen({
       setMood('encourage');
       setWrongNum(num);
       const hint = `Look for the smallest number left: ${expected}!`;
-      setFeedback(hint);
+      setFeedback('');
       hintSync.playRetryWithHint(hint, voiceEnabled);
     }
   };

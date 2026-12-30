@@ -36,33 +36,87 @@ swSelf.addEventListener('message', (event: unknown) => {
   }
 });
 
+// Purge any legacy/corrupted HTTP 206 partial audio entries so full 200 responses always win.
+swSelf.addEventListener('activate', (event: unknown) => {
+  const waitUntil = (event as { waitUntil?: (p: Promise<unknown>) => void }).waitUntil;
+  if (!waitUntil) return;
+  waitUntil(
+    (async () => {
+      for (const name of [VOICES_CACHE_NAME, OFFLINE_CACHE_NAME]) {
+        try {
+          const cache = await caches.open(name);
+          const keys = await cache.keys();
+          await Promise.all(
+            keys.map(async (req) => {
+              const res = await cache.match(req);
+              if (res && res.type !== 'opaque' && res.status !== 200) {
+                await cache.delete(req);
+              }
+            })
+          );
+        } catch {
+          // Ignore cache sweep errors
+        }
+      }
+    })()
+  );
+});
+
 function getScopeUrls(): { rootUrl: string; indexUrl: string } {
   const rootUrl = swSelf.registration?.scope || `${swSelf.location.origin}/`;
   const indexUrl = new URL('index.html', rootUrl).href;
   return { rootUrl, indexUrl };
 }
 
+type CacheExpectKind = 'html' | 'audio' | 'image' | 'json' | 'asset' | 'any';
+
+function isResponseCacheableForKind(response: Response, kind: CacheExpectKind): boolean {
+  if (!response) return false;
+  if (response.type === 'opaque') {
+    return kind !== 'html' && kind !== 'json' && kind !== 'audio';
+  }
+  // Never store partial 206 responses (e.g. iOS Safari Range: bytes=0-1 probes) or error responses.
+  if (response.status !== 200) return false;
+  // Never overwrite cached app HTML or JSON with proxy/auth redirect responses.
+  if (response.redirected && (kind === 'html' || kind === 'json')) return false;
+  const ct = (response.headers.get('content-type') || '').toLowerCase();
+  if (kind === 'html') return !ct || ct.includes('text/html');
+  if (kind === 'audio') return !ct.includes('text/html') && (!ct || ct.includes('audio') || ct.includes('octet-stream'));
+  if (kind === 'image') return !ct.includes('text/html') && (!ct || ct.includes('image') || ct.includes('svg'));
+  if (kind === 'json') return !ct.includes('text/html') && (!ct || ct.includes('json') || ct.includes('manifest'));
+  if (kind === 'asset') return !ct.includes('text/html');
+  return true;
+}
+
 async function matchAcrossCaches(
   request: Request,
-  preferredCaches: readonly string[]
+  preferredCaches: readonly string[],
+  kind: CacheExpectKind = 'any'
 ): Promise<Response | undefined> {
-  // 1. Check Workbox precache (handles prod hashed + additionalManifestEntries)
+  // 1. Check Workbox precache (handles prod hashed app shell)
   try {
     const pre = await matchPrecache(request.url);
-    if (pre) return pre;
+    if (pre && isResponseCacheableForKind(pre, kind)) return pre;
   } catch {
     // Ignore when no precache match
   }
 
-  // 2. Check preferred runtime cache(s) + Sunny Paws manual offline download cache
-  for (const name of [...preferredCaches, OFFLINE_CACHE_NAME]) {
+  // 2. Check preferred runtime cache(s) + Sunny Paws offline cache
+  const uniqueCaches = Array.from(new Set([...preferredCaches, OFFLINE_CACHE_NAME]));
+  for (const name of uniqueCaches) {
     try {
       const cache = await caches.open(name);
       const hit =
         (await cache.match(request, { ignoreSearch: false })) ??
         (await cache.match(request, { ignoreSearch: true })) ??
         (await cache.match(request.url, { ignoreSearch: true }));
-      if (hit) return hit;
+      if (hit) {
+        if (isResponseCacheableForKind(hit, kind)) {
+          return hit;
+        }
+        // Evict corrupted/partial entry so clean caches or network can recover
+        await cache.delete(request, { ignoreSearch: true }).catch(() => {});
+      }
     } catch {
       // Continue searching other caches
     }
@@ -71,26 +125,11 @@ async function matchAcrossCaches(
   // 3. Last resort: global caches.match ignoring query strings
   try {
     const anyHit = await caches.match(request, { ignoreSearch: true });
-    if (anyHit) return anyHit;
+    if (anyHit && isResponseCacheableForKind(anyHit, kind)) return anyHit;
   } catch {
     // Ignore
   }
   return undefined;
-}
-
-type CacheExpectKind = 'html' | 'audio' | 'image' | 'json' | 'asset' | 'any';
-
-function isResponseCacheableForKind(response: Response, kind: CacheExpectKind): boolean {
-  if (!response) return false;
-  if (response.type === 'opaque') return kind !== 'html';
-  if (!response.ok) return false;
-  const ct = (response.headers.get('content-type') || '').toLowerCase();
-  if (kind === 'html') return !ct || ct.includes('text/html');
-  if (kind === 'audio') return !ct.includes('text/html') && (!ct || ct.includes('audio') || ct.includes('octet-stream'));
-  if (kind === 'image') return !ct.includes('text/html') && (!ct || ct.includes('image') || ct.includes('svg'));
-  if (kind === 'json') return !ct.includes('text/html') && (!ct || ct.includes('json') || ct.includes('manifest'));
-  if (kind === 'asset') return !ct.includes('text/html');
-  return true;
 }
 
 async function safeCachePut(
@@ -132,11 +171,11 @@ async function handleNavigation(request: Request): Promise<Response> {
   }
 
   try {
-    const networkRes = await fetchWithTimeout(request, 1400);
+    const networkRes = await fetchWithTimeout(request, 2800);
     if (networkRes && isResponseCacheableForKind(networkRes, 'html')) {
+      const cacheKey = new Request(indexUrl);
       await Promise.all([
-        safeCachePut(SHELL_CACHE_NAME, request, networkRes, 'html'),
-        safeCachePut(SHELL_CACHE_NAME, indexUrl, networkRes, 'html'),
+        safeCachePut(SHELL_CACHE_NAME, cacheKey, networkRes, 'html'),
         safeCachePut(SHELL_CACHE_NAME, rootUrl, networkRes, 'html'),
       ]);
       return networkRes;
@@ -146,9 +185,9 @@ async function handleNavigation(request: Request): Promise<Response> {
   }
 
   const cachedCandidates = [
-    await matchAcrossCaches(request, [SHELL_CACHE_NAME]),
-    await matchAcrossCaches(new Request(indexUrl), [SHELL_CACHE_NAME]),
-    await matchAcrossCaches(new Request(rootUrl), [SHELL_CACHE_NAME]),
+    await matchAcrossCaches(request, [SHELL_CACHE_NAME], 'html'),
+    await matchAcrossCaches(new Request(indexUrl), [SHELL_CACHE_NAME], 'html'),
+    await matchAcrossCaches(new Request(rootUrl), [SHELL_CACHE_NAME], 'html'),
   ];
 
   for (const candidate of cachedCandidates) {
@@ -170,9 +209,10 @@ async function handleCacheFirst(
   extraCaches: readonly string[] = [],
   kind: CacheExpectKind = 'any'
 ): Promise<Response> {
-  const cached = await matchAcrossCaches(request, [primaryCacheName, ...extraCaches]);
+  const isRange = request.headers.has('range');
+  const cached = await matchAcrossCaches(request, [primaryCacheName, ...extraCaches], kind);
   if (cached) {
-    if (request.headers.has('range')) {
+    if (isRange) {
       try {
         return await createPartialResponse(request, cached);
       } catch {
@@ -182,14 +222,32 @@ async function handleCacheFirst(
     return cached;
   }
 
+  // On iOS Safari audio Range probes, fetch the full 200 MP3 cleanly so partial 206 bytes never poison the cache.
+  if (isRange && kind === 'audio') {
+    try {
+      const fullReq = new Request(request.url, { method: 'GET', cache: 'no-store' });
+      const fullRes = await fetch(fullReq);
+      if (fullRes && isResponseCacheableForKind(fullRes, kind)) {
+        await safeCachePut(primaryCacheName, fullReq, fullRes, kind);
+        try {
+          return await createPartialResponse(request, fullRes);
+        } catch {
+          return fullRes;
+        }
+      }
+    } catch {
+      // Fall through to normal request
+    }
+  }
+
   try {
     const netRes = await fetch(request);
     if (netRes && isResponseCacheableForKind(netRes, kind)) {
-      await safeCachePut(primaryCacheName, request, netRes, kind);
+      await safeCachePut(primaryCacheName, new Request(request.url), netRes, kind);
     }
     return netRes;
   } catch (err) {
-    const fallback = await matchAcrossCaches(request, [primaryCacheName, ...extraCaches]);
+    const fallback = await matchAcrossCaches(request, [primaryCacheName, ...extraCaches], kind);
     if (fallback) return fallback;
     throw err;
   }
@@ -198,7 +256,7 @@ async function handleCacheFirst(
 async function handleNetworkFirst(
   request: Request,
   primaryCacheName: string,
-  timeoutMs = 1500,
+  timeoutMs = 2500,
   kind: CacheExpectKind = 'any'
 ): Promise<Response> {
   try {
@@ -207,11 +265,11 @@ async function handleNetworkFirst(
       await safeCachePut(primaryCacheName, request, netRes, kind);
       return netRes;
     }
-    const cached = await matchAcrossCaches(request, [primaryCacheName]);
+    const cached = await matchAcrossCaches(request, [primaryCacheName], kind);
     if (cached) return cached;
     return netRes;
   } catch (err) {
-    const cached = await matchAcrossCaches(request, [primaryCacheName]);
+    const cached = await matchAcrossCaches(request, [primaryCacheName], kind);
     if (cached) return cached;
     throw err;
   }
@@ -224,7 +282,7 @@ registerRoute(
   ({ request }) => handleNavigation(request)
 );
 
-// 2. Artwork, Story Watercolor Scenes, App Icons & Web Manifest — CacheFirst + offline download store
+// 2. Artwork, Story Watercolor Scenes, App Icons & Web Manifest — CacheFirst
 registerRoute(
   ({ request, url }) =>
     request.method === 'GET' &&
@@ -240,7 +298,7 @@ registerRoute(
     )
 );
 
-// 3. Pre-saved Voice MP3s — CacheFirst with Range-request support for iOS Safari audio
+// 3. Pre-saved Voice MP3s — CacheFirst with safe full-200 caching and iOS Range support
 registerRoute(
   ({ request, url }) =>
     request.method === 'GET' &&
@@ -256,7 +314,7 @@ registerRoute(
     url.origin === swSelf.location.origin &&
     (/\/audio\/voices\/manifest\.json$/i.test(url.pathname) ||
       url.pathname === '/api/voices/manifest'),
-  ({ request }) => handleNetworkFirst(request, VOICES_CACHE_NAME, 1500, 'json')
+  ({ request }) => handleNetworkFirst(request, VOICES_CACHE_NAME, 2500, 'json')
 );
 
 // 5. On-device MediaPipe Selfie ML models (.tflite, .wasm, .js) — CacheFirst
@@ -268,7 +326,7 @@ registerRoute(
   ({ request }) => handleCacheFirst(request, ML_CACHE_NAME, [], 'asset')
 );
 
-// 6. Google Fonts Stylesheets & Font Files — CacheFirst + offline store
+// 6. Google Fonts Stylesheets & Font Files — CacheFirst
 registerRoute(
   ({ request, url }) =>
     request.method === 'GET' && url.origin === 'https://fonts.googleapis.com',
@@ -300,5 +358,5 @@ registerRoute(
       url.pathname.startsWith('/@') ||
       url.pathname.startsWith('/node_modules/') ||
       /\.(?:js|mjs|ts|tsx|css|woff2?)$/i.test(url.pathname)),
-  ({ request }) => handleNetworkFirst(request, SHELL_CACHE_NAME, 1500, 'asset')
+  ({ request }) => handleNetworkFirst(request, SHELL_CACHE_NAME, 2500, 'asset')
 );

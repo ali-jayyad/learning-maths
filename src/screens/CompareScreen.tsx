@@ -207,7 +207,7 @@ export function CompareScreen({
       setStatus('retry');
       setMood('encourage');
       setWrongSide(side);
-      setFeedback(round.hint);
+      setFeedback('');
       hintSync.playRetryWithHintSequence(
         buildCompareHintSequence(round),
         round.hint,

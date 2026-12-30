@@ -284,7 +284,7 @@ export function MathQuizScreen({
       setMood('encourage');
       setWrongChoice(choice);
       const hint = buildHint();
-      setFeedback(hint);
+      setFeedback('');
       hintSync.playRetryWithHintSequence(
         buildMathHintSequence(operation, round.a, round.b),
         hint,

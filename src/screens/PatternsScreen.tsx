@@ -176,7 +176,7 @@ export function PatternsScreen({
       setStatus('retry');
       setMood('encourage');
       setWrongChoice(item);
-      setFeedback(round.hint);
+      setFeedback('');
       hintSync.playRetryWithHintSequence(
         buildPatternHintSequence(round.sequence),
         round.hint,

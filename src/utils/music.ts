@@ -30,14 +30,33 @@ class CalmMeadowMusic {
   private ducked = false;
   private hasGesture = false;
 
+  private releaseResources(): void {
+    if (this.audio) {
+      try {
+        this.audio.pause();
+        this.audio.removeAttribute('src');
+        this.audio.load();
+      } catch {
+        // Ignore
+      }
+      this.audio = null;
+    }
+    if (this.blobUrl) {
+      try {
+        URL.revokeObjectURL(this.blobUrl);
+      } catch {
+        // Ignore
+      }
+      this.blobUrl = null;
+    }
+  }
+
   private ensureAudio(): HTMLAudioElement | null {
     if (typeof window === 'undefined') return null;
     if (!this.blobUrl) {
       try {
         const wavBytes = buildMeadowMusicWavBytes();
-        const copy = new Uint8Array(wavBytes.length);
-        copy.set(wavBytes);
-        const blob = new Blob([copy.buffer], { type: 'audio/wav' });
+        const blob = new Blob([wavBytes.buffer as ArrayBuffer], { type: 'audio/wav' });
         this.blobUrl = URL.createObjectURL(blob);
       } catch {
         return null;
@@ -174,9 +193,7 @@ class CalmMeadowMusic {
         window.clearInterval(this.fadeTimer);
         this.fadeTimer = null;
       }
-      if (this.audio && !this.audio.paused) {
-        this.audio.pause();
-      }
+      this.releaseResources();
       return;
     }
     if (this.hasGesture) {

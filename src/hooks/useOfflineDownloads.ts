@@ -1,3 +1,4 @@
+import { VOICE_CLIPS } from '../game/voiceClips';
 import { useEffect, useState } from 'react';
 import { useOnlineStatus } from './useOnlineStatus';
 import {
@@ -16,6 +17,8 @@ import {
 } from '../utils/offlineManager';
 
 import { preloadAllLazyModules } from '../utils/lazyModules';
+
+const ALL_CATALOG_VOICE_IDS = VOICE_CLIPS.map((c) => c.id);
 
 export function useOfflineDownloads() {
   const isOnline = useOnlineStatus();
@@ -37,7 +40,7 @@ export function useOfflineDownloads() {
         ? await fetchVoiceSyncStatus()
         : null;
     if (serverState) setVoiceSync(serverState);
-    const hostedIds = serverState?.savedIds ?? getSavedVoiceIdsSnapshot();
+    const hostedIds = serverState?.savedIds ?? (getSavedVoiceIdsSnapshot().length > 0 ? getSavedVoiceIdsSnapshot() : ALL_CATALOG_VOICE_IDS);
     const snap = await inspectOfflineStatus(hostedIds);
     setSnapshot(snap);
   };

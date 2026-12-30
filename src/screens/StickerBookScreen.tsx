@@ -79,6 +79,7 @@ export function StickerBookScreen({
 }: StickerBookScreenProps) {
   const sceneRef = useRef<HTMLDivElement | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dragPreview, setDragPreview] = useState<{ id: string; x: number; y: number } | null>(null);
   const [formatId, setFormatId] = useState<WallpaperFormatId>('auto');
   const [screenSize, setScreenSize] = useState<{ w: number; h: number }>(() => {
     if (typeof window === 'undefined') return { w: 1440, h: 900 };
@@ -139,15 +140,18 @@ export function StickerBookScreen({
     const startY = e.clientY;
     let moved = false;
 
+    let lastCoords: { x: number; y: number } | null = null;
+
     const handleMove = (ev: PointerEvent) => {
       if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 5) {
         moved = true;
         setDraggingId(stickerId);
         const rect = sceneRef.current?.getBoundingClientRect();
-        if (rect) {
-          const xPct = ((ev.clientX - rect.left) / rect.width) * 100;
-          const yPct = ((ev.clientY - rect.top) / rect.height) * 100;
-          onMoveSticker(stickerId, xPct, yPct);
+        if (rect && rect.width > 0 && rect.height > 0) {
+          const xPct = Math.max(8, Math.min(92, ((ev.clientX - rect.left) / rect.width) * 100));
+          const yPct = Math.max(12, Math.min(86, ((ev.clientY - rect.top) / rect.height) * 100));
+          lastCoords = { x: xPct, y: yPct };
+          setDragPreview({ id: stickerId, x: xPct, y: yPct });
         }
       }
     };
@@ -155,8 +159,12 @@ export function StickerBookScreen({
     const handleUp = () => {
       window.removeEventListener('pointermove', handleMove);
       window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
       setDraggingId(null);
-      if (!moved) {
+      setDragPreview(null);
+      if (moved && lastCoords) {
+        onMoveSticker(stickerId, lastCoords.x, lastCoords.y);
+      } else if (!moved) {
         playPopSfx(progress.soundEnabled, 1);
         speakText(name, progress.voiceEnabled);
       }
@@ -164,6 +172,7 @@ export function StickerBookScreen({
 
     window.addEventListener('pointermove', handleMove);
     window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
   };
 
   const handleDownloadWallpaper = async () => {
@@ -366,6 +375,7 @@ export function StickerBookScreen({
             <img
               src={ASSETS.stickerScene}
               alt="Sunny watercolor meadow for decorating with stickers"
+              decoding="async"
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover pointer-events-none"
             />
@@ -379,6 +389,8 @@ export function StickerBookScreen({
             )}
 
             {progress.placedStickers.map((placed) => {
+              const displayX = dragPreview?.id === placed.id ? dragPreview.x : placed.x;
+              const displayY = dragPreview?.id === placed.id ? dragPreview.y : placed.y;
               const custom = progress.customStickers.find(
                 (c) => c.id === placed.id
               );
@@ -392,8 +404,8 @@ export function StickerBookScreen({
                     }
                     aria-label={`${custom.name} selfie sticker on meadow`}
                     style={{
-                      left: `${placed.x}%`,
-                      top: `${placed.y}%`,
+                      left: `${displayX}%`,
+                      top: `${displayY}%`,
                       transform: `translate(-50%, -50%) rotate(${placed.rotation}deg) scale(${draggingId === custom.id ? 1.2 : placed.scale})`,
                     }}
                     className="absolute w-20 h-20 sm:w-24 sm:h-24 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none transition-transform"
@@ -401,6 +413,7 @@ export function StickerBookScreen({
                     <img
                       src={custom.dataUrl}
                       alt={custom.name}
+                      decoding="async"
                       className="w-full h-full object-contain pointer-events-none drop-shadow-md"
                     />
                   </button>
@@ -418,8 +431,8 @@ export function StickerBookScreen({
                     }
                     aria-label={`${extra.name} sticker on meadow`}
                     style={{
-                      left: `${placed.x}%`,
-                      top: `${placed.y}%`,
+                      left: `${displayX}%`,
+                      top: `${displayY}%`,
                       transform: `translate(-50%, -50%) rotate(${placed.rotation}deg) scale(${draggingId === extra.id ? 1.2 : placed.scale})`,
                       backgroundColor:
                         extra.category === 'character' ? '#FFFDF8' : extra.bgHex,
@@ -431,6 +444,7 @@ export function StickerBookScreen({
                       <img
                         src={ANIMALS[extra.animalId].image}
                         alt={extra.name}
+                        decoding="async"
                         className="w-[92%] h-[92%] object-contain rounded-full pointer-events-none mix-blend-multiply"
                       />
                     ) : (
@@ -454,8 +468,8 @@ export function StickerBookScreen({
                   }
                   aria-label={`${sticker.name} sticker on meadow`}
                   style={{
-                    left: `${placed.x}%`,
-                    top: `${placed.y}%`,
+                    left: `${displayX}%`,
+                    top: `${displayY}%`,
                     transform: `translate(-50%, -50%) rotate(${placed.rotation}deg) scale(${draggingId === sticker.id ? 1.2 : placed.scale})`,
                     backgroundColor: sticker.bgHex,
                     borderColor: '#FFFFFF',

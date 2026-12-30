@@ -92,7 +92,7 @@ export const MEADOW_CHORDS: ReadonlyArray<{
 
 const BEAT_SECONDS = 0.92;
 const MEASURE_SECONDS = BEAT_SECONDS * 4;
-const SAMPLE_RATE = 22050;
+const SAMPLE_RATE = 16000;
 
 function addPadTone(
   buf: Float32Array,

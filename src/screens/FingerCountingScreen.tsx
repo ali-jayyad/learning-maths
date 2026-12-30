@@ -256,7 +256,7 @@ export function FingerCountingScreen({
       setWrongChoice(choice);
       setShowNumbersHint(true);
       const hintText = `Count the yellow numbers above each raised finger from 1 up to ${quizRound.target}!`;
-      setFeedback('Count the numbered fingers together!');
+      setFeedback('');
       hintSync.playRetryWithHint(hintText, voiceEnabled);
     }
   };

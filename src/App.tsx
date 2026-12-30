@@ -58,6 +58,7 @@ import {
   speakSequence,
   speakText,
   stopSpeaking,
+  unlockVoiceAudio,
 } from './utils/audio';
 import {
   isMusicRunning,
@@ -117,16 +118,29 @@ export default function App() {
     document.documentElement.dataset.theme = active.progress.theme;
   }, [store]);
 
-  // Prewarm meadow music loop & artwork cache; try starting on mount when permitted; unlock cleanly on mobile gestures
+  // Prewarm artwork & offline shell; only synthesize meadow music WAV during idle time when music is ON
   useEffect(() => {
-    prewarmMusic();
     preloadCoreArtwork();
     warmAppShellOffline();
-    if (getActiveProfile(storeRef.current).progress.musicEnabled && !isMusicRunning()) {
-      tryAutoStartMusic();
+    const startMusicIdle = () => {
+      if (getActiveProfile(storeRef.current).progress.musicEnabled) {
+        prewarmMusic();
+        if (!isMusicRunning()) {
+          tryAutoStartMusic();
+        }
+      }
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      win.requestIdleCallback(startMusicIdle, { timeout: 600 });
+    } else {
+      window.setTimeout(startMusicIdle, 250);
     }
     const gestureEvents = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
     const handleGesture = () => {
+      unlockVoiceAudio();
       if (!getActiveProfile(storeRef.current).progress.musicEnabled) return;
       if (!isMusicRunning()) {
         unlockMusic();
@@ -135,12 +149,14 @@ export default function App() {
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden') {
         pauseMusicForBackground();
-      } else if (
-        document.visibilityState === 'visible' &&
-        getActiveProfile(storeRef.current).progress.musicEnabled &&
-        !isMusicRunning()
-      ) {
-        unlockMusic();
+      } else if (document.visibilityState === 'visible') {
+        unlockVoiceAudio();
+        if (
+          getActiveProfile(storeRef.current).progress.musicEnabled &&
+          !isMusicRunning()
+        ) {
+          unlockMusic();
+        }
       }
     };
     gestureEvents.forEach((evt) => {

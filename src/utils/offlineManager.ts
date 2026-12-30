@@ -6,6 +6,10 @@ import { resolveAppUrl } from './assetUrl';
 
 export const OFFLINE_CACHE_NAME = 'sunny-paws-offline-v1';
 const SHELL_CACHE_NAME = 'sunny-paws-app-shell-v1';
+const IMAGES_CACHE_NAME = 'sunny-paws-images-v1';
+const VOICES_CACHE_NAME = 'sunny-paws-voices-cache';
+const FONTS_CSS_CACHE_NAME = 'google-fonts-cache';
+const FONTS_BIN_CACHE_NAME = 'gstatic-fonts-cache';
 const LAST_SYNC_KEY = 'sunny_paws_offline_last_sync_v1';
 const GOOGLE_FONTS_URL =
   'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap';
@@ -19,6 +23,7 @@ export interface OfflineSnapshot {
   supported: boolean;
   swState: 'active' | 'installing' | 'unsupported';
   shellReady: boolean;
+  persistentStorage: boolean | null;
   artwork: OfflineCategoryStats;
   voices: OfflineCategoryStats;
   appIcons: OfflineCategoryStats;
@@ -163,6 +168,55 @@ function setLastOfflineSyncAt(ts: number): void {
   }
 }
 
+/** Request durable persistent storage so iOS Safari standalone PWAs resist 7-day / pressure eviction. */
+export async function requestPersistentStorage(): Promise<boolean | null> {
+  if (typeof navigator === 'undefined' || !navigator.storage) return null;
+  try {
+    if (typeof navigator.storage.persisted === 'function') {
+      const already = await navigator.storage.persisted();
+      if (already) return true;
+    }
+    if (typeof navigator.storage.persist === 'function') {
+      return await navigator.storage.persist();
+    }
+  } catch {
+    // Ignore unsupported environments
+  }
+  return null;
+}
+
+/** Extract same-origin JS/CSS bundle URLs referenced by an HTML shell document. */
+export function extractShellAssetUrlsFromHtml(html: string, baseUrl: string): string[] {
+  const urls = new Set<string>();
+  let baseOrigin = '';
+  try {
+    baseOrigin = new URL(baseUrl).origin;
+  } catch {
+    return [];
+  }
+
+  const tagRe = /<(?:script|link)\b[^>]*?\b(?:src|href)=["']([^"']+)["'][^>]*>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = tagRe.exec(html)) !== null) {
+    const tag = match[0].toLowerCase();
+    const rawRef = match[1]?.trim();
+    if (!rawRef) continue;
+    if (tag.startsWith('<link') && !tag.includes('stylesheet') && !tag.includes('modulepreload')) {
+      continue;
+    }
+    try {
+      const resolved = new URL(rawRef, baseUrl);
+      if (resolved.origin !== baseOrigin) continue;
+      if (/\.(?:js|mjs|ts|tsx|css)(?:\?|$)/i.test(resolved.pathname)) {
+        urls.add(resolved.href);
+      }
+    } catch {
+      // Skip malformed URLs
+    }
+  }
+  return Array.from(urls);
+}
+
 async function getSwState(): Promise<'active' | 'installing' | 'unsupported'> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
     return 'unsupported';
@@ -177,36 +231,86 @@ async function getSwState(): Promise<'active' | 'installing' | 'unsupported'> {
   }
 }
 
-async function checkShellCached(cache: Cache): Promise<boolean> {
-  const rootUrl = resolveAppUrl('');
-  const indexUrl = resolveAppUrl('index.html');
-  const checks = [rootUrl, indexUrl];
-  let shellCache: Cache | null = null;
-  try {
-    shellCache = await caches.open(SHELL_CACHE_NAME);
-  } catch {
-    shellCache = null;
-  }
-  for (const url of checks) {
-    const hit =
-      (await cache.match(url, { ignoreSearch: true })) ??
-      (shellCache ? await shellCache.match(url, { ignoreSearch: true }) : undefined) ??
-      (await caches.match(url, { ignoreSearch: true }));
-    if (hit) return true;
-  }
-  return false;
-}
-
 type OfflineContentKind = 'html' | 'audio' | 'image' | 'json' | 'asset';
 
 function isValidOfflineResponse(res: Response, kind: OfflineContentKind): boolean {
-  if (!res || !res.ok) return false;
+  if (!res || res.status !== 200) return false;
+  if (res.redirected && (kind === 'html' || kind === 'json')) return false;
   const ct = (res.headers.get('content-type') || '').toLowerCase();
   if (kind === 'html') return !ct || ct.includes('text/html');
   if (kind === 'audio') return !ct.includes('text/html') && (!ct || ct.includes('audio') || ct.includes('octet-stream'));
   if (kind === 'image') return !ct.includes('text/html') && (!ct || ct.includes('image') || ct.includes('svg'));
   if (kind === 'json') return !ct.includes('text/html') && (!ct || ct.includes('json') || ct.includes('manifest'));
   return !ct.includes('text/html');
+}
+
+async function matchValidFromCaches(
+  url: string,
+  cacheNames: readonly string[],
+  kind: OfflineContentKind
+): Promise<Response | null> {
+  for (const name of cacheNames) {
+    try {
+      const c = await caches.open(name);
+      const hit = await c.match(url, { ignoreSearch: true });
+      if (hit && isValidOfflineResponse(hit, kind)) {
+        return hit;
+      }
+    } catch {
+      // Try next cache
+    }
+  }
+  try {
+    const anyHit = await caches.match(url, { ignoreSearch: true });
+    if (anyHit && isValidOfflineResponse(anyHit, kind)) {
+      return anyHit;
+    }
+  } catch {
+    // Ignore
+  }
+  return null;
+}
+
+async function checkShellCached(): Promise<boolean> {
+  const rootUrl = resolveAppUrl('');
+  const indexUrl = resolveAppUrl('index.html');
+  const checks = [rootUrl, indexUrl];
+  let htmlResponse: Response | null = null;
+
+  for (const url of checks) {
+    const hit = await matchValidFromCaches(
+      url,
+      [SHELL_CACHE_NAME, OFFLINE_CACHE_NAME],
+      'html'
+    );
+    if (hit) {
+      htmlResponse = hit;
+      break;
+    }
+  }
+  if (!htmlResponse) return false;
+
+  // Verify referenced JS/CSS bundles from cached HTML actually exist in Cache Storage
+  try {
+    const htmlText = await htmlResponse.clone().text();
+    if (!htmlText.includes('root')) return false;
+    const baseHref = typeof window !== 'undefined' ? window.location.href : indexUrl;
+    const bundleUrls = extractShellAssetUrlsFromHtml(htmlText, baseHref);
+    if (bundleUrls.length === 0) return true;
+    const hits = await Promise.all(
+      bundleUrls.map(async (bundleUrl) => {
+        const match = await matchValidFromCaches(
+          bundleUrl,
+          [SHELL_CACHE_NAME, OFFLINE_CACHE_NAME],
+          'asset'
+        );
+        return Boolean(match);
+      })
+    );
+    return hits.every(Boolean);
+  } catch {
+    return false;
+  }
 }
 
 export async function inspectOfflineStatus(
@@ -218,11 +322,21 @@ export async function inspectOfflineStatus(
   const baseVoicesTotal = entries.filter((e) => e.category === 'voice').length;
   const baseIconsTotal = entries.filter((e) => e.category === 'icon').length;
 
+  let persistentStorage: boolean | null = null;
+  if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persisted === 'function') {
+    try {
+      persistentStorage = await navigator.storage.persisted();
+    } catch {
+      persistentStorage = null;
+    }
+  }
+
   if (typeof window === 'undefined' || !('caches' in window)) {
     return {
       supported: false,
       swState,
       shellReady: false,
+      persistentStorage,
       artwork: { cached: 0, total: baseArtworkTotal },
       voices: { cached: 0, total: baseVoicesTotal },
       appIcons: { cached: 0, total: baseIconsTotal },
@@ -242,29 +356,37 @@ export async function inspectOfflineStatus(
   let shellReady = false;
 
   try {
-    const cache = await caches.open(OFFLINE_CACHE_NAME);
-    shellReady = await checkShellCached(cache);
+    shellReady = await checkShellCached();
 
-    const matches = await Promise.all(
-      entries.map(async (entry) => {
-        const res =
-          (await cache.match(entry.url, { ignoreSearch: true })) ??
-          (await caches.match(entry.url, { ignoreSearch: true }));
-        if (!res) return { entry, size: 0, hit: false };
-        const headerLen = Number(res.headers.get('content-length') ?? 0);
-        let size = Number.isFinite(headerLen) && headerLen > 0 ? headerLen : 0;
-        if (size === 0) {
-          try {
-            const clone = res.clone();
-            const buf = await clone.arrayBuffer();
-            size = buf.byteLength;
-          } catch {
-            size = 0;
+    const matches: Array<{ entry: OfflineFileEntry; size: number; hit: boolean }> = [];
+    const INSPECT_BATCH = 24;
+    for (let i = 0; i < entries.length; i += INSPECT_BATCH) {
+      const batch = entries.slice(i, i + INSPECT_BATCH);
+      const batchRes = await Promise.all(
+        batch.map(async (entry) => {
+          const kind: OfflineContentKind = entry.category === 'voice' ? 'audio' : 'image';
+          const preferred =
+            entry.category === 'voice'
+              ? [VOICES_CACHE_NAME, OFFLINE_CACHE_NAME]
+              : [IMAGES_CACHE_NAME, SHELL_CACHE_NAME, OFFLINE_CACHE_NAME];
+          const res = await matchValidFromCaches(entry.url, preferred, kind);
+          if (!res) return { entry, size: 0, hit: false };
+          const headerLen = Number(res.headers.get('content-length') ?? 0);
+          let size = Number.isFinite(headerLen) && headerLen > 0 ? headerLen : 0;
+          if (size === 0) {
+            try {
+              const clone = res.clone();
+              const buf = await clone.arrayBuffer();
+              size = buf.byteLength;
+            } catch {
+              size = 0;
+            }
           }
-        }
-        return { entry, size, hit: true };
-      })
-    );
+          return { entry, size, hit: size >= 64 || entry.category === 'icon' };
+        })
+      );
+      matches.push(...batchRes);
+    }
 
     for (const m of matches) {
       if (!m.hit) continue;
@@ -281,6 +403,7 @@ export async function inspectOfflineStatus(
     supported: true,
     swState,
     shellReady,
+    persistentStorage,
     artwork: { cached: artworkCached, total: baseArtworkTotal },
     voices: { cached: voicesCached, total: baseVoicesTotal },
     appIcons: { cached: iconsCached, total: baseIconsTotal },
@@ -347,11 +470,13 @@ function collectActiveRuntimeShellUrls(alreadyQueued: Set<string>): string[] {
   return Array.from(urls).filter((u) => !alreadyQueued.has(u));
 }
 
-async function cacheGoogleFonts(cache: Cache): Promise<void> {
+async function cacheGoogleFonts(): Promise<void> {
   try {
     const cssRes = await fetch(GOOGLE_FONTS_URL, { cache: 'reload' });
     if (!cssRes.ok) return;
-    await cache.put(GOOGLE_FONTS_URL, cssRes.clone());
+    const cssCache = await caches.open(FONTS_CSS_CACHE_NAME);
+    const binCache = await caches.open(FONTS_BIN_CACHE_NAME);
+    await cssCache.put(GOOGLE_FONTS_URL, cssRes.clone());
     const cssText = await cssRes.text();
     const fontUrlMatches = cssText.match(/https:\/\/fonts\.gstatic\.com\/[^)"']+/g) ?? [];
     const uniqueFonts = Array.from(new Set(fontUrlMatches));
@@ -359,7 +484,7 @@ async function cacheGoogleFonts(cache: Cache): Promise<void> {
       uniqueFonts.map(async (fontUrl) => {
         try {
           const res = await fetch(fontUrl, { cache: 'force-cache' });
-          if (res.ok) await cache.put(fontUrl, res.clone());
+          if (res.ok) await binCache.put(fontUrl, res.clone());
         } catch {
           // Non-fatal
         }
@@ -367,6 +492,27 @@ async function cacheGoogleFonts(cache: Cache): Promise<void> {
     );
   } catch {
     // Non-fatal when offline or blocked
+  }
+}
+
+async function purgeCorruptVoiceEntries(): Promise<void> {
+  if (typeof window === 'undefined' || !('caches' in window)) return;
+  for (const name of [VOICES_CACHE_NAME, OFFLINE_CACHE_NAME]) {
+    try {
+      const c = await caches.open(name);
+      const keys = await c.keys();
+      await Promise.all(
+        keys.map(async (req) => {
+          const res = await c.match(req);
+          if (!res) return;
+          if (res.type !== 'opaque' && res.status !== 200) {
+            await c.delete(req);
+          }
+        })
+      );
+    } catch {
+      // Ignore cleanup errors
+    }
   }
 }
 
@@ -384,6 +530,9 @@ export async function downloadAllOfflineContent(
     };
   }
 
+  await requestPersistentStorage();
+  await purgeCorruptVoiceEntries();
+
   if (warmLazyChunks) {
     try {
       await warmLazyChunks();
@@ -392,7 +541,8 @@ export async function downloadAllOfflineContent(
     }
   }
 
-  const cache = await caches.open(OFFLINE_CACHE_NAME);
+  const voicesCache = await caches.open(VOICES_CACHE_NAME);
+  const imagesCache = await caches.open(IMAGES_CACHE_NAME);
   const shellCache = await caches.open(SHELL_CACHE_NAME);
   let downloaded = 0;
   let failed = 0;
@@ -401,7 +551,7 @@ export async function downloadAllOfflineContent(
   const shellUrls = collectActiveRuntimeShellUrls(entryUrlSet);
   const totalWork = entries.length + shellUrls.length + 1;
 
-  // Download entries in small parallel batches for snappy progress & reliability on iOS
+  // Save each category into its single canonical SW cache so iOS doesn't double-store ~80 MB
   const BATCH_SIZE = 4;
   let doneCount = 0;
   for (let i = 0; i < entries.length; i += BATCH_SIZE) {
@@ -413,7 +563,8 @@ export async function downloadAllOfflineContent(
           const response = await fetch(entry.url, { cache: 'reload' });
           const kind: OfflineContentKind = entry.category === 'voice' ? 'audio' : 'image';
           if (isValidOfflineResponse(response, kind)) {
-            await cache.put(new Request(entry.url), response.clone());
+            const targetCache = entry.category === 'voice' ? voicesCache : imagesCache;
+            await targetCache.put(new Request(entry.url), response.clone());
             downloaded += 1;
           } else {
             failed += 1;
@@ -444,14 +595,29 @@ export async function downloadAllOfflineContent(
               ? 'json'
               : 'asset';
           if (isValidOfflineResponse(res, kind)) {
-            await cache.put(new Request(shellUrl), res.clone());
-            await shellCache.put(new Request(shellUrl), res.clone());
+            const targetCache = shellUrl.includes('/audio/voices/') ? voicesCache : shellCache;
+            await targetCache.put(new Request(shellUrl), res.clone());
             if (isHtml) {
               // Ensure both '/' and 'index.html' serve the cached HTML shell offline on iPhone Home Screen
-              await cache.put(new Request(rootUrl), res.clone());
-              await cache.put(new Request(indexUrl), res.clone());
               await shellCache.put(new Request(rootUrl), res.clone());
               await shellCache.put(new Request(indexUrl), res.clone());
+              const htmlText = await res.clone().text();
+              const referencedBundles = extractShellAssetUrlsFromHtml(
+                htmlText,
+                typeof window !== 'undefined' ? window.location.href : indexUrl
+              );
+              await Promise.all(
+                referencedBundles.map(async (bundleUrl) => {
+                  try {
+                    const bRes = await fetch(bundleUrl, { cache: 'force-cache' });
+                    if (isValidOfflineResponse(bRes, 'asset')) {
+                      await shellCache.put(new Request(bundleUrl), bRes.clone());
+                    }
+                  } catch {
+                    // Non-fatal
+                  }
+                })
+              );
             }
           }
         } catch {
@@ -464,7 +630,12 @@ export async function downloadAllOfflineContent(
   }
 
   onProgress?.(doneCount, totalWork, 'Storybook Fonts');
-  await cacheGoogleFonts(cache);
+  await cacheGoogleFonts();
+
+  // Remove legacy duplicate combined cache once canonical caches are saved cleanly
+  if (failed === 0) {
+    await caches.delete(OFFLINE_CACHE_NAME).catch(() => {});
+  }
 
   setLastOfflineSyncAt(Date.now());
   onProgress?.(totalWork, totalWork, 'All done!');
@@ -475,17 +646,21 @@ export async function downloadAllOfflineContent(
 let shellWarmStarted = false;
 
 /**
- * Quietly cache the active HTML shell, manifest, and loaded JS/CSS bundles on first visit
- * so the app launches offline even before a parent manually taps "Download All for Offline".
+ * Quietly persist storage, clean any partial 206 audio probes, and cache the active
+ * HTML shell, manifest, and loaded JS/CSS bundles on startup for reliable Home Screen offline launches.
  */
 export function warmAppShellOffline(): void {
   if (typeof window === 'undefined' || !('caches' in window) || shellWarmStarted) return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
   shellWarmStarted = true;
 
   const run = async () => {
     try {
+      await requestPersistentStorage();
+      await purgeCorruptVoiceEntries();
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
       const shellCache = await caches.open(SHELL_CACHE_NAME);
+      const voicesCache = await caches.open(VOICES_CACHE_NAME);
       const rootUrl = resolveAppUrl('');
       const indexUrl = resolveAppUrl('index.html');
       const skipMlUrls = new Set([
@@ -500,17 +675,21 @@ export function warmAppShellOffline(): void {
         await Promise.all(
           batch.map(async (url) => {
             try {
-              const existing = await shellCache.match(url, { ignoreSearch: false });
-              if (existing) return;
               const isHtml = url === indexUrl || url === rootUrl;
+              const isManifest = /\/audio\/voices\/manifest\.json/i.test(url);
               const kind: OfflineContentKind = isHtml
                 ? 'html'
                 : /\.(?:json|webmanifest)(?:\?|$)/i.test(url)
                   ? 'json'
                   : 'asset';
-              const res = await fetch(url, { cache: 'default' });
+              const targetCache = isManifest ? voicesCache : shellCache;
+              if (!isHtml && !isManifest) {
+                const existing = await targetCache.match(url, { ignoreSearch: false });
+                if (existing && isValidOfflineResponse(existing, kind)) return;
+              }
+              const res = await fetch(url, { cache: isManifest ? 'no-cache' : 'default' });
               if (!isValidOfflineResponse(res, kind)) return;
-              await shellCache.put(new Request(url), res.clone());
+              await targetCache.put(new Request(url), res.clone());
               if (isHtml) {
                 await shellCache.put(new Request(rootUrl), res.clone());
                 await shellCache.put(new Request(indexUrl), res.clone());
@@ -522,15 +701,13 @@ export function warmAppShellOffline(): void {
         );
       }
 
-      // Ensure core hero & character images requested before SW activation are saved for offline dev/first-load.
-      const imagesCache = await caches.open('sunny-paws-images-v1');
+      // Ensure core hero & character images are saved cleanly for offline first-load
+      const imagesCache = await caches.open(IMAGES_CACHE_NAME);
       const coreImageUrls = Array.from(new Set(Object.values(ASSETS) as string[]));
       await Promise.all(
         coreImageUrls.map(async (imgUrl) => {
           try {
-            const hit =
-              (await imagesCache.match(imgUrl, { ignoreSearch: true })) ??
-              (await caches.match(imgUrl, { ignoreSearch: true }));
+            const hit = await matchValidFromCaches(imgUrl, [IMAGES_CACHE_NAME], 'image');
             if (hit) return;
             const res = await fetch(imgUrl, { cache: 'default' });
             if (isValidOfflineResponse(res, 'image')) {
@@ -550,9 +727,9 @@ export function warmAppShellOffline(): void {
     requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
   };
   if (typeof win.requestIdleCallback === 'function') {
-    win.requestIdleCallback(() => void run(), { timeout: 1500 });
+    win.requestIdleCallback(() => void run(), { timeout: 1200 });
   } else {
-    window.setTimeout(() => void run(), 450);
+    window.setTimeout(() => void run(), 350);
   }
 }
 
@@ -600,8 +777,8 @@ export async function clearOfflineContent(
     try {
       await Promise.all([
         caches.delete(OFFLINE_CACHE_NAME),
-        caches.delete('sunny-paws-images-v1'),
-        caches.delete('sunny-paws-voices-cache'),
+        caches.delete(IMAGES_CACHE_NAME),
+        caches.delete(VOICES_CACHE_NAME),
       ]);
     } catch {
       // Ignore

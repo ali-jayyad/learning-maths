@@ -343,7 +343,7 @@ export function CountingBasketScreen({
       const seq = buildBasketHintSequence(countInBasket, round.target, round.item);
       setHintMode(seq.mode);
       const hint = buildStepHint();
-      setFeedbackMsg(hint);
+      setFeedbackMsg('');
       hintSync.playRetryWithHintSequence(seq.items, hint, voiceEnabled);
     }
   };

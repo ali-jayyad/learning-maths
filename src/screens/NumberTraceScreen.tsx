@@ -176,6 +176,7 @@ export function NumberTraceScreen({
     const cycleMs = getGhostAnimationCycleMs(traceDef);
     const manualDemoMaxMs = cycleMs * 2;
     demoStartTimeRef.current = performance.now();
+    let lastCommitMs = demoStartTimeRef.current;
     setGhostTickMs(0);
 
     const tick = (now: number) => {
@@ -186,7 +187,10 @@ export function NumberTraceScreen({
         rafRef.current = null;
         return;
       }
-      setGhostTickMs(elapsed);
+      if (now - lastCommitMs >= 32) {
+        lastCommitMs = now;
+        setGhostTickMs(elapsed);
+      }
       rafRef.current = window.requestAnimationFrame(tick);
     };
 
@@ -398,7 +402,7 @@ export function NumberTraceScreen({
     if (nextEval.isOffPath) {
       playGentleRetrySfx(soundEnabled);
       setMood('hint');
-      setFeedback('Follow the dotted line from the golden star!');
+      setFeedback('');
       const nextWrong = wrongTriesCount + 1;
       setWrongTriesCount(nextWrong);
       if (nextWrong >= 3) {
@@ -408,11 +412,7 @@ export function NumberTraceScreen({
     } else if (releasedStroke.length > 0) {
       setWrongTriesCount(0);
       setMood('idle');
-      if (nextEval.displayPercent >= 70) {
-        setFeedback('Almost there! Finish tracing the rest of the dotted line!');
-      } else {
-        setFeedback('');
-      }
+      setFeedback('');
       playBasketDropSfx(soundEnabled, Math.min(10, strokes.length + 2));
     }
   };

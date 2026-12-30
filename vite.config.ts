@@ -1,27 +1,9 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
-
-function getArtworkManifestEntries(): Array<{url: string; revision: string}> {
-  const imagesDir = path.resolve(__dirname, 'src/assets/images');
-  if (!fs.existsSync(imagesDir)) return [];
-  return fs
-    .readdirSync(imagesDir)
-    .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
-    .sort()
-    .map((f) => {
-      const hash = crypto
-        .createHash('md5')
-        .update(fs.readFileSync(path.join(imagesDir, f)))
-        .digest('hex')
-        .slice(0, 12);
-      return {url: `src/assets/images/${f}`, revision: hash};
-    });
-}
 
 export default defineConfig(() => {
   const basePath = process.env.VITE_BASE_PATH || './';
@@ -149,10 +131,19 @@ export default defineConfig(() => {
           ],
         },
         injectManifest: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,mp3,json,webmanifest,woff,woff2}'],
-          globIgnores: ['**/node_modules/**/*', 'sw.js', 'workbox-*.js', 'src/assets/**/*', 'mediapipe/**/*'],
-          additionalManifestEntries: getArtworkManifestEntries(),
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+          globPatterns: [
+            '**/*.{js,css,html,ico,png,svg,webmanifest,woff,woff2}',
+            'audio/voices/manifest.json',
+          ],
+          globIgnores: [
+            '**/node_modules/**/*',
+            'sw.js',
+            'workbox-*.js',
+            'src/assets/**/*',
+            'mediapipe/**/*',
+            'audio/voices/*.mp3',
+          ],
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         },
         devOptions: {
           enabled: true,
