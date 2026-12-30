@@ -1214,6 +1214,7 @@ export function speakFeedback(
   kind: FeedbackKind,
   enabled: boolean,
   options?: {
+    prefixClipId?: string;
     thenText?: string;
     thenClipId?: string;
     alsoLevelUp?: boolean;
@@ -1225,9 +1226,11 @@ export function speakFeedback(
 ): string {
   const clip = pickFeedbackClip(kind);
   if (!enabled || typeof window === 'undefined') return clip.text;
-  const items: Array<string | { clipId: string; fallbackText?: string }> = [
-    { clipId: clip.id, fallbackText: clip.text },
-  ];
+  const items: Array<string | { clipId: string; fallbackText?: string }> = [];
+  if (options?.prefixClipId) {
+    items.push({ clipId: options.prefixClipId });
+  }
+  items.push({ clipId: clip.id, fallbackText: clip.text });
   if (options?.alsoLevelUp) {
     items.push({ clipId: 'milestone_level_up' });
   }

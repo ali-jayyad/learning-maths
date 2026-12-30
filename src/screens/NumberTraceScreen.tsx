@@ -404,10 +404,12 @@ export function NumberTraceScreen({
       setMood('hint');
       setFeedback('');
       const nextWrong = wrongTriesCount + 1;
-      setWrongTriesCount(nextWrong);
-      if (nextWrong >= 3) {
-        speakText('Keep going! Follow the dotted line carefully!', voiceEnabled);
+      if (nextWrong >= 2) {
         setWrongTriesCount(0);
+        hintSync.playRetryWithHint(traceDef.hint, voiceEnabled);
+      } else {
+        setWrongTriesCount(nextWrong);
+        speakFeedback('retry', voiceEnabled);
       }
     } else if (releasedStroke.length > 0) {
       setWrongTriesCount(0);

@@ -165,7 +165,9 @@ export function ShapesScreen({
       setMood('encourage');
       setWrongChoice(shape);
       setFeedback('');
-      hintSync.playRetryWithHint(round.hint, voiceEnabled);
+      hintSync.playRetryWithHint(round.hint, voiceEnabled, {
+        prefixClipId: `shape_wrong_${shape}`,
+      });
     }
   };
 

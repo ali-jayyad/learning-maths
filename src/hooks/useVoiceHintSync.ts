@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { VoiceSequenceItem } from '../game/hintSequences';
 import { estimateHintDurationMs } from '../game/mathLogic';
 import { areAllClipsSaved, speakFeedback, speakSequence, speakText } from '../utils/audio';
+import { pickFeedbackClip } from '../game/voiceClips';
 
 const AUDIO_STARTUP_GRACE_MS = 450;
 
@@ -17,7 +18,11 @@ export interface VoiceHintSyncState {
   /** Speak a hint string directly and drive progress in sync with the audio */
   playHint: (hintText: string) => void;
   /** Speak a retry phrase followed by a hint string, driving progress only while the hint speaks */
-  playRetryWithHint: (hintText: string, voiceEnabled: boolean) => void;
+  playRetryWithHint: (
+    hintText: string,
+    voiceEnabled: boolean,
+    options?: { prefixClipId?: string }
+  ) => void;
   /** Play a stitched sequence of saved clips with exact per-clip highlight sync, falling back to fallbackText if any clip is not yet recorded */
   playHintSequence: (items: VoiceSequenceItem[], fallbackText: string) => void;
   /** Speak a gentle retry phrase followed by a stitched clip sequence (or unified fallbackText if any clip is missing) */
@@ -129,24 +134,30 @@ export function useVoiceHintSync(): VoiceHintSyncState {
   );
 
   const playRetryWithHint = useCallback(
-    (hintText: string, voiceEnabled: boolean) => {
+    (
+      hintText: string,
+      voiceEnabled: boolean,
+      options?: { prefixClipId?: string }
+    ) => {
       if (!voiceEnabled) {
         beginWindow(hintText);
         return;
       }
       clearHint();
       const pendingSession = sessionRef.current;
+      const hintIndex = options?.prefixClipId ? 2 : 1;
       let handles: ReturnType<typeof beginWindow> | null = null;
       speakFeedback('retry', true, {
+        prefixClipId: options?.prefixClipId,
         thenText: hintText,
         onItemStart: (index) => {
           if (sessionRef.current !== pendingSession && !handles) return;
-          if (index === 1) {
+          if (index === hintIndex) {
             handles = beginWindow(hintText);
           }
         },
         onItemProgress: (index, frac) => {
-          if (index === 1) {
+          if (index === hintIndex) {
             handles?.onAudioProgress(frac);
           }
         },
@@ -208,7 +219,11 @@ export function useVoiceHintSync(): VoiceHintSyncState {
       }
       clearHint();
       const sessionId = sessionRef.current;
-      const retryCue: VoiceSequenceItem = { clipId: 'retry_1', fallbackText: 'Almost! Let us try again.' };
+      const retryClip = pickFeedbackClip('retry');
+      const retryCue: VoiceSequenceItem = {
+        clipId: retryClip.id,
+        fallbackText: retryClip.text,
+      };
       const fullSequence = [retryCue, ...items];
       speakSequence(fullSequence, true, {
         onItemStart: (index) => {

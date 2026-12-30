@@ -1066,5 +1066,30 @@ test('iOS offline & voice invariants: extractShellAssetUrlsFromHtml verifies bun
   unlockVoiceAudio();
 });
 
+test('all wrong-answer and wrong-trace voice feedback clips exist in VOICE_CLIPS and on disk as MP3s', () => {
+  const voicesDir = path.resolve(process.cwd(), 'public', 'audio', 'voices');
+  const requiredIds: string[] = [
+    'retry_1',
+    'retry_2',
+    'retry_3',
+    'retry_4',
+    'finger_retry_hint',
+    ...['circle', 'diamond', 'heart', 'oval', 'rectangle', 'square', 'star', 'triangle'].map(
+      (s) => `shape_wrong_${s}`
+    ),
+  ];
+  for (let n = 1; n <= 10; n++) {
+    requiredIds.push(`finger_hint_${n}`, `order_retry_${n}`, `trace_hint_${n}`);
+  }
+  for (const id of requiredIds) {
+    const clip = getVoiceClipById(id);
+    assert.ok(clip, `missing VOICE_CLIPS entry for ${id}`);
+    const mp3Path = path.join(voicesDir, `${id}.mp3`);
+    assert.ok(fs.existsSync(mp3Path), `missing MP3 file on disk: ${mp3Path}`);
+    assert.ok(fs.statSync(mp3Path).size > 1000, `empty MP3 file: ${mp3Path}`);
+  }
+});
+
+
 
 
