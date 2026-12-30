@@ -921,6 +921,7 @@ import {
   buildBasketHintSequence,
   buildCompareHintSequence,
   buildMathHintSequence,
+  buildMathStorySequence,
   buildPatternHintSequence,
   HINT_VOCABULARY_CLIP_IDS,
 } from './hintSequences';
@@ -1087,6 +1088,47 @@ test('all wrong-answer and wrong-trace voice feedback clips exist in VOICE_CLIPS
     const mp3Path = path.join(voicesDir, `${id}.mp3`);
     assert.ok(fs.existsSync(mp3Path), `missing MP3 file on disk: ${mp3Path}`);
     assert.ok(fs.statSync(mp3Path).size > 1000, `empty MP3 file: ${mp3Path}`);
+  }
+});
+
+test('buildMathStorySequence composes valid pre-saved MP3 sequences on disk for Add Together and Take Away', () => {
+  const voicesDir = path.resolve(process.cwd(), 'public', 'audio', 'voices');
+  const addSeq = buildMathStorySequence('add', 1, 4, 'apple');
+  assert.deepEqual(addSeq.map((s) => s.clipId), [
+    'hint_add_first',
+    'num_1',
+    'item_apple',
+    'hint_add_then',
+    'num_4',
+    'items_apple',
+    'hint_add_more_fingers',
+  ]);
+  const subSeq = buildMathStorySequence('sub', 7, 3, 'berry');
+  assert.deepEqual(subSeq.map((s) => s.clipId), [
+    'hint_sub_start',
+    'num_7',
+    'items_berry',
+    'num_3',
+    'hint_sub_faded_out',
+    'hint_sub_count_left',
+  ]);
+  for (const item of ['apple', 'carrot', 'berry', 'acorn', 'starCookie', 'daisy'] as const) {
+    for (const seq of [
+      buildMathStorySequence('add', 1, 2, item),
+      buildMathStorySequence('add', 5, 4, item),
+      buildMathStorySequence('sub', 6, 1, item),
+    ]) {
+      for (const step of seq) {
+        assert.ok(getVoiceClipById(step.clipId), `unknown clipId: ${step.clipId}`);
+        const mp3Path = path.join(voicesDir, `${step.clipId}.mp3`);
+        assert.ok(fs.existsSync(mp3Path), `missing MP3 file for story clip: ${step.clipId}`);
+      }
+    }
+  }
+  for (const fallbackId of ['order_retry_2', 'clock_time_2_15', 'clock_time_2_30']) {
+    const mp3Path = path.join(voicesDir, `${fallbackId}.mp3`);
+    assert.ok(fs.existsSync(mp3Path), `missing fallback MP3: ${fallbackId}`);
+    assert.ok(fs.statSync(mp3Path).size > 1000);
   }
 });
 

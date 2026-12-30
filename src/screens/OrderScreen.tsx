@@ -18,6 +18,7 @@ import { RoundCelebration } from '../components/RoundCelebration';
 import { GameAudioControls, GameLayoutShell } from '../components/GameLayoutShell';
 import { AnimatedNextButton } from '../components/AnimatedNextButton';
 import {
+  areAllClipsSaved,
   playBasketDropSfx,
   playGentleRetrySfx,
   playPopSfx,
@@ -184,6 +185,12 @@ export function OrderScreen({
     const hint = `Next smallest number is ${expected}!`;
     setMood('hint');
     setFeedback(hint);
+    const hintClipId = `order_hint_${expected}`;
+    const retryClipId = `order_retry_${expected}`;
+    if (!areAllClipsSaved([{ clipId: hintClipId }]) && areAllClipsSaved([{ clipId: retryClipId }])) {
+      hintSync.playHintSequence([{ clipId: retryClipId, fallbackText: hint }], hint);
+      return;
+    }
     hintSync.playHint(hint);
   };
 

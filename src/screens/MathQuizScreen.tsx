@@ -12,7 +12,11 @@ import {
   ROUND_LENGTH,
   ROUND_TROPHY_BONUS,
 } from '../game/mathLogic';
-import { buildMathHintSequence, HINT_VOCABULARY_CLIP_IDS } from '../game/hintSequences';
+import {
+  buildMathHintSequence,
+  buildMathStorySequence,
+  HINT_VOCABULARY_CLIP_IDS,
+} from '../game/hintSequences';
 import { useVoiceHintSync } from '../hooks/useVoiceHintSync';
 import { CollectibleItemSvg, StarIcon } from '../components/StorybookArt';
 import { FingerHands } from '../components/FingerHands';
@@ -30,6 +34,7 @@ import {
   preloadVoiceClipsByIds,
   speakFeedback,
   speakGameIntro,
+  speakSequence,
   speakText,
 } from '../utils/audio';
 
@@ -166,12 +171,20 @@ export function MathQuizScreen({
   };
 
   const hasIntroRef = useRef(false);
+  const prevOpDiffRef = useRef({ operation, initialDifficulty });
 
   useEffect(() => {
     void preloadVoiceClipsByIds(HINT_VOCABULARY_CLIP_IDS);
   }, []);
 
   useEffect(() => {
+    if (
+      prevOpDiffRef.current.operation === operation &&
+      prevOpDiffRef.current.initialDifficulty === initialDifficulty
+    ) {
+      return;
+    }
+    prevOpDiffRef.current = { operation, initialDifficulty };
     setDifficulty(initialDifficulty);
     startFreshSeries(initialDifficulty, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -180,15 +193,16 @@ export function MathQuizScreen({
   useEffect(() => {
     hintSync.clearHint();
     setHelperFingerMask(Array.from({ length: 10 }, (_, i) => i < round.a));
+    const storySequence = buildMathStorySequence(operation, round.a, round.b, round.item);
     if (!hasIntroRef.current) {
       hasIntroRef.current = true;
       speakGameIntro(
         operation === 'add' ? 'addition' : 'subtraction',
-        round.story,
+        storySequence,
         voiceEnabled
       );
     } else {
-      speakFeedback('next', voiceEnabled, { thenText: round.story });
+      speakFeedback('next', voiceEnabled, { thenItems: storySequence });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [round]);
@@ -396,7 +410,12 @@ export function MathQuizScreen({
             </button>
             <button
               type="button"
-              onClick={() => speakText(round.story, true)}
+              onClick={() =>
+                speakSequence(
+                  buildMathStorySequence(operation, round.a, round.b, round.item),
+                  true
+                )
+              }
               data-testid="math-listen-btn"
               className="toy-btn flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E0F2FE] text-[#0369A1] font-display font-bold text-xs sm:text-sm border-2 border-[#7DD3FC] cursor-pointer"
             >

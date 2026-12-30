@@ -21,6 +21,7 @@ import { RoundCelebration } from '../components/RoundCelebration';
 import { GameAudioControls, GameLayoutShell } from '../components/GameLayoutShell';
 import { AnimatedNextButton } from '../components/AnimatedNextButton';
 import {
+  areAllClipsSaved,
   playGentleRetrySfx,
   playPopSfx,
   playSuccessChimeSfx,
@@ -423,9 +424,19 @@ export function SunnyClockScreen({
     if (mode === 'quiz' && status === 'success') return;
     const h = mode === 'quiz' ? round.hour : exploreHour;
     const m = mode === 'quiz' ? round.minute : exploreMinute;
+    const mm = String(m).padStart(2, '0');
     const hintText = mode === 'quiz' ? round.hint : buildClockHint(h, m);
+    const hintClipId = `clock_hint_${h}_${mm}`;
+    const timeClipId = `clock_time_${h}_${mm}`;
     setMood('hint');
     const anim = beginHintAnimationWindow(m, hintText);
+    if (!areAllClipsSaved([{ clipId: hintClipId }]) && areAllClipsSaved([{ clipId: timeClipId }])) {
+      speakSequence([{ clipId: timeClipId, fallbackText: hintText }], true, {
+        onItemProgress: (_idx, frac) => anim.onAudioProgress(frac),
+        onDone: anim.onAudioDone,
+      });
+      return;
+    }
     speakText(hintText, true, {
       onProgress: anim.onAudioProgress,
       onDone: anim.onAudioDone,
@@ -473,8 +484,14 @@ export function SunnyClockScreen({
       clearHintAnimation();
       const pendingSession = hintSessionRef.current;
       let animHandles: ReturnType<typeof beginHintAnimationWindow> | null = null;
+      const mm = String(round.minute).padStart(2, '0');
+      const hintClipId = `clock_hint_${round.hour}_${mm}`;
+      const timeClipId = `clock_time_${round.hour}_${mm}`;
+      const hasExactHint = areAllClipsSaved([{ clipId: hintClipId }]);
+      const hasTimeFallback = areAllClipsSaved([{ clipId: timeClipId }]);
       speakFeedback('retry', true, {
-        thenText: round.hint,
+        thenClipId: !hasExactHint && hasTimeFallback ? timeClipId : undefined,
+        thenText: hasExactHint || !hasTimeFallback ? round.hint : undefined,
         onItemStart: (index) => {
           if (hintSessionRef.current !== pendingSession && !animHandles) return;
           if (index === 1) {

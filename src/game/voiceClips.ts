@@ -687,6 +687,34 @@ export function getMissingVoiceSpecs(savedIds: ReadonlySet<string> = BUNDLED_VOI
   }));
 }
 
+function describeVoiceClipExpression(spec: MissingVoiceSpec): string {
+  if (spec.id.startsWith('hint_')) {
+    if (spec.text.endsWith(':') || spec.text.endsWith('with') || spec.text.endsWith('count') || spec.text.endsWith('have') || spec.text.endsWith('reach')) {
+      return 'Warm, inviting, slight open upward cadence at the end so the stitched word flows seamlessly.';
+    }
+    if (spec.text.endsWith('?')) {
+      return 'Playful, curious rising question tone; gentle smile.';
+    }
+    return 'Calm, cheerful preschool narrator connecting smoothly in a stitched hint.';
+  }
+  if (spec.id.startsWith('clock_hint_')) {
+    return 'Calm, encouraging teaching pace; gentle pause at commas/periods; warm smile on the final time.';
+  }
+  if (spec.id.startsWith('order_hint_') || spec.id.startsWith('order_retry_')) {
+    return 'Upbeat, friendly preschool helper; crisp number pronunciation with warm smile.';
+  }
+  if (spec.id.startsWith('trace_')) {
+    return 'Warm, steady, reassuring pace; soft clarity for young learners.';
+  }
+  if (spec.voiceStyle === 'playful') {
+    return 'Upbeat, bouncy, playful storybook friend tone.';
+  }
+  if (spec.voiceStyle === 'cozy') {
+    return 'Gentle, warm, calm bedtime-story pace.';
+  }
+  return 'Bright, warm, smiling preschool narrator at ~0.95x–1.0x speed.';
+}
+
 export function buildMissingVoicesMarkdown(savedIds: ReadonlySet<string> = BUNDLED_VOICE_ID_SET): string {
   const missing = getMissingVoiceSpecs(savedIds);
   const bundledCount = VOICE_CLIPS.length - missing.length;
@@ -706,10 +734,12 @@ export function buildMissingVoicesMarkdown(savedIds: ReadonlySet<string> = BUNDL
     `- **Currently Saved on Disk**: ${bundledCount}`,
     `- **Remaining Missing Clips**: ${missing.length}`,
     '',
-    '## Quick Tips',
-    '- Format: MP3 (`public/audio/voices/<filename>`)',
-    '- Styles: `sunny` (bright & warm), `playful` (upbeat & bouncy), `cozy` (gentle & calm)',
-    '- Wait until all lines look right, then drop the `.mp3` files into `public/audio/voices/` and rebuild/restart so the offline manifest picks them up automatically.',
+    '## AI Voice Generator Settings & Quick Tips',
+    '- **Format**: Mono MP3 (44.1 kHz or 24 kHz, 64–96 kbps) saved as `public/audio/voices/<filename>`',
+    '- **Consistent Voice**: Use the same `sunny` narrator voice/seed as existing clips (Stability ~65–75%, Style ~15–25%, steady ~0.95x–1.0x pace).',
+    '- **Audio Polish**: Trim leading silence to ~20–30 ms, trailing silence to ~50–80 ms, and normalize loudness to **-16 LUFS**.',
+    '- **Styles**: `sunny` (bright & warm), `playful` (upbeat & bouncy), `cozy` (gentle & calm)',
+    '- **Auto-Sync**: After placing the `.mp3` files into `public/audio/voices/`, restart the server or run `npm run sync:voices` so the offline manifest picks them up automatically.',
     '',
   ];
 
@@ -735,11 +765,12 @@ export function buildMissingVoicesMarkdown(savedIds: ReadonlySet<string> = BUNDL
   for (const [cat, items] of groups.entries()) {
     lines.push(`## ${cat} (${items.length})`);
     lines.push('');
-    lines.push('| Filename | Voice Style | Exact Line to Record |');
-    lines.push('| :--- | :--- | :--- |');
+    lines.push('| Filename | Voice Style | Exact Line to Generate | Delivery / Expression Note |');
+    lines.push('| :--- | :--- | :--- | :--- |');
     for (const item of items) {
       const safeText = item.text.replace(/\|/g, '\\|');
-      lines.push(`| \`${item.filename}\` | ${item.voiceStyle} | ${safeText} |`);
+      const note = describeVoiceClipExpression(item).replace(/\|/g, '\\|');
+      lines.push(`| \`${item.filename}\` | ${item.voiceStyle} | ${safeText} | ${note} |`);
     }
     lines.push('');
   }

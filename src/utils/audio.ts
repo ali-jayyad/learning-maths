@@ -40,16 +40,24 @@ export function areAllClipsSaved(items: ReadonlyArray<{ clipId: string }>): bool
   return items.every((item) => savedVoiceIds.has(item.clipId));
 }
 
+let reconciledStaticManifest = false;
+
 function applyManifestIds(
-  data: { savedIds?: unknown; totalCount?: unknown } | null
+  data: { savedIds?: unknown; totalCount?: unknown } | null,
+  authoritativeStatic = false
 ): void {
   if (!data) return;
   if (typeof data.totalCount === 'number' && data.totalCount > 0) {
     manifestTotalCount = Math.max(VOICE_CLIPS.length, data.totalCount);
   }
   if (Array.isArray(data.savedIds)) {
-    for (const id of data.savedIds) {
-      if (typeof id === 'string') savedVoiceIds.add(id);
+    const validIds = data.savedIds.filter((id): id is string => typeof id === 'string');
+    if (authoritativeStatic && !reconciledStaticManifest && validIds.length > 0) {
+      reconciledStaticManifest = true;
+      savedVoiceIds.clear();
+    }
+    for (const id of validIds) {
+      savedVoiceIds.add(id);
     }
   }
   // Stop polling cleanly once every pre-saved clip is accounted for
@@ -68,7 +76,8 @@ export async function refreshSavedVoiceManifest(): Promise<void> {
       const ct = staticRes.headers.get('content-type') || '';
       if (ct.includes('json')) {
         applyManifestIds(
-          (await staticRes.json()) as { savedIds?: unknown; totalCount?: unknown }
+          (await staticRes.json()) as { savedIds?: unknown; totalCount?: unknown },
+          true
         );
       }
     }
@@ -83,7 +92,7 @@ export async function refreshSavedVoiceManifest(): Promise<void> {
     const ct = apiRes.headers.get('content-type') || '';
     if (apiRes.ok && ct.includes('json')) {
       backendApiAvailable = true;
-      applyManifestIds((await apiRes.json()) as { savedIds?: unknown; totalCount?: unknown });
+      applyManifestIds((await apiRes.json()) as { savedIds?: unknown; totalCount?: unknown }, false);
     } else if (apiRes.status === 404 || apiRes.status === 405 || !ct.includes('json')) {
       backendApiAvailable = false;
     }
@@ -195,6 +204,15 @@ if (typeof window !== 'undefined') {
 
 let sharedAudioCtx: AudioContext | null = null;
 let audioUnlockedFromGesture = false;
+let htmlAudioUnlockedFromGesture = false;
+// Tiny valid 1-sample silent WAV data URI for unlocking HTMLAudioElement on strict iOS Safari PWAs
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+function isContextBlockedState(ctx: AudioContext): boolean {
+  const st = ctx.state as string;
+  return st === 'suspended' || st === 'interrupted';
+}
 
 function configurePlaybackAudioSession(): void {
   if (typeof navigator === 'undefined') return;
@@ -224,7 +242,7 @@ function getAudioContext(): AudioContext | null {
       return null;
     }
   }
-  if (sharedAudioCtx.state === 'suspended') {
+  if (isContextBlockedState(sharedAudioCtx)) {
     sharedAudioCtx.resume().catch(() => {
       // Ignore autoplay lock until user interacts
     });
@@ -233,7 +251,21 @@ function getAudioContext(): AudioContext | null {
 }
 
 /**
- * Unlock Web Audio & playback session synchronously on any user gesture so iOS Safari
+ * Resume Web Audio smoothly when returning to foreground without falsely marking
+ * the session gesture-unlocked (iOS often requires a fresh tap after interruption).
+ */
+export function resumeVoiceAudioOnVisibility(): void {
+  if (typeof window === 'undefined') return;
+  configurePlaybackAudioSession();
+  if (!sharedAudioCtx) return;
+  if (isContextBlockedState(sharedAudioCtx)) {
+    audioUnlockedFromGesture = false;
+    sharedAudioCtx.resume().catch(() => {});
+  }
+}
+
+/**
+ * Unlock Web Audio & playback session synchronously on a trusted user gesture so iOS Safari
  * Home Screen PWAs can play async useEffect intros & stitched voice hints reliably.
  */
 export function unlockVoiceAudio(): void {
@@ -241,26 +273,63 @@ export function unlockVoiceAudio(): void {
   configurePlaybackAudioSession();
   const ctx = getAudioContext();
   if (ctx) {
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-    if (!audioUnlockedFromGesture) {
-      audioUnlockedFromGesture = true;
+    const playSilentSample = () => {
       try {
         const silent = ctx.createBuffer(1, 1, 22050);
         const src = ctx.createBufferSource();
         src.buffer = silent;
         src.connect(ctx.destination);
         src.start(0);
+        if ((ctx.state as string) === 'running') {
+          audioUnlockedFromGesture = true;
+        }
       } catch {
         // Ignore if context is not ready yet
       }
+    };
+    if (isContextBlockedState(ctx)) {
+      audioUnlockedFromGesture = false;
+      ctx
+        .resume()
+        .then(() => {
+          if ((ctx.state as string) === 'running') {
+            playSilentSample();
+          }
+        })
+        .catch(() => {});
+    } else if (!audioUnlockedFromGesture) {
+      playSilentSample();
     }
   }
   if (!activeAudioEl) {
     activeAudioEl = new Audio();
     activeAudioEl.preload = 'auto';
     activeAudioEl.setAttribute('playsinline', 'true');
+  }
+  if (!htmlAudioUnlockedFromGesture && activeAudioEl.paused && !activeAudioEl.src) {
+    try {
+      const el = activeAudioEl;
+      el.src = SILENT_WAV_DATA_URI;
+      el.volume = 0;
+      const p = el.play();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          htmlAudioUnlockedFromGesture = true;
+          if (!el.src || el.src === SILENT_WAV_DATA_URI) {
+            el.pause();
+            el.removeAttribute('src');
+            el.volume = 1;
+          }
+        }).catch(() => {
+          if (!el.src || el.src === SILENT_WAV_DATA_URI) {
+            el.removeAttribute('src');
+            el.volume = 1;
+          }
+        });
+      }
+    } catch {
+      // Non-fatal
+    }
   }
 }
 
@@ -471,6 +540,71 @@ export function preloadVoiceClips(): Promise<number> {
 }
 
 const inflightPreloadUrls = new Map<string, Promise<boolean>>();
+const VOICE_CACHE_NAMES = ['sunny-paws-voices-cache', 'sunny-paws-offline-v1'] as const;
+
+async function matchVoiceFromCacheStorage(url: string): Promise<ArrayBuffer | null> {
+  if (typeof window === 'undefined' || !('caches' in window)) return null;
+  const candidates = [url];
+  try {
+    const abs = new URL(url, window.location.href).href;
+    if (abs !== url) candidates.push(abs);
+  } catch {
+    // Ignore malformed URL
+  }
+  const validateAndRead = async (res: Response | undefined): Promise<ArrayBuffer | null> => {
+    if (!res || res.status !== 200) return null;
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('text/html')) return null;
+    try {
+      const buf = await res.clone().arrayBuffer();
+      return buf.byteLength >= 128 ? buf : null;
+    } catch {
+      return null;
+    }
+  };
+  for (const name of VOICE_CACHE_NAMES) {
+    try {
+      const cache = await caches.open(name);
+      for (const candidate of candidates) {
+        const hit = await cache.match(candidate, { ignoreSearch: true });
+        const buf = await validateAndRead(hit);
+        if (buf) return buf;
+      }
+    } catch {
+      // Try next cache
+    }
+  }
+  try {
+    for (const candidate of candidates) {
+      const anyHit = await caches.match(candidate, { ignoreSearch: true });
+      const buf = await validateAndRead(anyHit);
+      if (buf) return buf;
+    }
+  } catch {
+    // Ignore global cache error
+  }
+  return null;
+}
+
+async function fetchVoiceArrayBuffer(
+  url: string,
+  forceReload = false
+): Promise<ArrayBuffer | null> {
+  if (!forceReload) {
+    const cachedBuf = await matchVoiceFromCacheStorage(url);
+    if (cachedBuf) return cachedBuf;
+  }
+  try {
+    const res = await fetch(url, { cache: forceReload ? 'reload' : 'force-cache' });
+    if (res.status !== 200) return null;
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (ct.includes('text/html')) return null;
+    const arr = await res.arrayBuffer();
+    return arr.byteLength >= 128 ? arr : null;
+  } catch {
+    return null;
+  }
+}
 
 function preloadSingleStaticUrl(url: string): Promise<boolean> {
   if (warmedStaticUrls.has(url)) return Promise.resolve(true);
@@ -478,12 +612,8 @@ function preloadSingleStaticUrl(url: string): Promise<boolean> {
   if (existing) return existing;
   const task = (async () => {
     try {
-      const res = await fetch(url, { cache: 'force-cache' });
-      if (res.status !== 200) return false;
-      const ct = (res.headers.get('content-type') || '').toLowerCase();
-      if (ct.includes('text/html')) return false;
-      // Consume stream lightly without keeping uncompressed PCM AudioBuffers in heap upfront
-      await res.arrayBuffer();
+      const buf = await fetchVoiceArrayBuffer(url, false);
+      if (!buf) return false;
       warmedStaticUrls.add(url);
       return true;
     } catch {
@@ -814,12 +944,8 @@ async function fetchAndDecodeBuffer(
     }
   }
   try {
-    const res = await fetch(url, { cache: forceReload ? 'reload' : 'force-cache' });
-    if (res.status !== 200) return null;
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    if (ct.includes('text/html')) return null;
-    const arr = await res.arrayBuffer();
-    if (arr.byteLength < 128) return null;
+    const arr = await fetchVoiceArrayBuffer(url, forceReload);
+    if (!arr) return null;
     const decoded = await ctx.decodeAudioData(arr.slice(0));
     warmedStaticUrls.add(url);
     saveDecodedBuffer(url, decoded);
@@ -844,16 +970,16 @@ async function playStaticViaWebAudio(
   if (!ctx) return 'unavailable';
   configurePlaybackAudioSession();
 
-  if (ctx.state === 'suspended') {
+  if (isContextBlockedState(ctx)) {
     try {
       await Promise.race([
         ctx.resume(),
-        new Promise<void>((r) => window.setTimeout(r, 120)),
+        new Promise<void>((r) => window.setTimeout(r, 150)),
       ]);
     } catch {
       // Ignore
     }
-    if ((ctx.state as AudioContextState) !== 'running') {
+    if ((ctx.state as string) !== 'running') {
       return 'unavailable';
     }
   }
@@ -885,11 +1011,16 @@ async function playStaticViaWebAudio(
     const startedAt = ctx.currentTime;
     let settled = false;
     let ticker: number | null = null;
+    let safetyTimer: number | null = null;
 
     const cleanup = () => {
       if (ticker !== null) {
         window.clearInterval(ticker);
         ticker = null;
+      }
+      if (safetyTimer !== null) {
+        window.clearTimeout(safetyTimer);
+        safetyTimer = null;
       }
       if (activeBufferSource === source) {
         activeBufferSource = null;
@@ -916,15 +1047,7 @@ async function playStaticViaWebAudio(
       onProgress?.(frac);
     };
 
-    const cancelAndResolve = () => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      resolve('played');
-    };
-    activeBufferStopCleanup = cancelAndResolve;
-
-    source.onended = () => {
+    const finishPlayed = () => {
       if (settled) return;
       settled = true;
       cleanup();
@@ -939,6 +1062,16 @@ async function playStaticViaWebAudio(
       resolve('played');
     };
 
+    const cancelAndResolve = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve('played');
+    };
+    activeBufferStopCleanup = cancelAndResolve;
+
+    source.onended = finishPlayed;
+
     try {
       setMusicDucked(true);
       source.start(0);
@@ -946,6 +1079,9 @@ async function playStaticViaWebAudio(
       if (onProgress || seq === activeStorySeq) {
         ticker = window.setInterval(emitFrac, 55);
       }
+      // Guard against iOS interrupting the AudioContext mid-utterance so sequences never hang
+      const safetyMs = Math.max(1500, Math.round(totalDurationSec * 1000) + 1800);
+      safetyTimer = window.setTimeout(finishPlayed, safetyMs);
     } catch {
       if (!settled) {
         settled = true;
@@ -961,10 +1097,14 @@ function playAudioUrl(
   url: string,
   seq: number,
   rate?: number,
-  onProgress?: (fraction: number) => void
+  onProgress?: (fraction: number) => void,
+  revokeOnFinish = false
 ): Promise<'played' | 'blocked' | 'failed'> {
   return new Promise((resolve) => {
     if (typeof window === 'undefined' || seq !== speakSeq) {
+      if (revokeOnFinish) {
+        try { URL.revokeObjectURL(url); } catch { /* ignore */ }
+      }
       resolve('played');
       return;
     }
@@ -976,7 +1116,9 @@ function playAudioUrl(
     }
     const audio = activeAudioEl;
 
+    let settled = false;
     let progressTicker: number | null = null;
+    let safetyTimer: number | null = null;
     const stopTicker = () => {
       if (progressTicker !== null) {
         window.clearInterval(progressTicker);
@@ -986,9 +1128,16 @@ function playAudioUrl(
 
     const cleanup = () => {
       stopTicker();
+      if (safetyTimer !== null) {
+        window.clearTimeout(safetyTimer);
+        safetyTimer = null;
+      }
       audio.onended = null;
       audio.onerror = null;
       audio.ontimeupdate = null;
+      if (revokeOnFinish) {
+        try { URL.revokeObjectURL(url); } catch { /* ignore */ }
+      }
     };
 
     audio.pause();
@@ -1006,32 +1155,42 @@ function playAudioUrl(
       }
     };
 
-    audio.ontimeupdate = emitAudioProgress;
-    audio.onended = () => {
+    const finish = (outcome: 'played' | 'blocked' | 'failed') => {
+      if (settled) return;
+      settled = true;
       cleanup();
       if (seq === speakSeq) {
-        if (seq === activeStorySeq) {
-          emitStoryProgress(1);
-          activeStorySeq = null;
+        if (outcome === 'played') {
+          if (seq === activeStorySeq) {
+            emitStoryProgress(1);
+            activeStorySeq = null;
+          }
+          onProgress?.(1);
         }
-        onProgress?.(1);
         setMusicDucked(false);
       }
-      resolve('played');
-    };
-    audio.onerror = () => {
-      cleanup();
-      if (seq === speakSeq) setMusicDucked(false);
-      resolve('failed');
+      resolve(outcome);
     };
 
+    audio.ontimeupdate = emitAudioProgress;
+    audio.onended = () => finish('played');
+    audio.onerror = () => finish('failed');
+
     setMusicDucked(true);
+    safetyTimer = window.setTimeout(() => finish('played'), 120_000);
     const playPromise = audio.play();
     if (playPromise && typeof playPromise.then === 'function') {
       playPromise
         .then(() => {
-          if (seq === speakSeq) {
+          if (seq === speakSeq && !settled) {
             onProgress?.(0.01);
+            if (Number.isFinite(audio.duration) && audio.duration > 0 && safetyTimer !== null) {
+              window.clearTimeout(safetyTimer);
+              safetyTimer = window.setTimeout(
+                () => finish('played'),
+                Math.max(1500, Math.round(audio.duration * 1000) + 2500)
+              );
+            }
             if (onProgress) {
               stopTicker();
               progressTicker = window.setInterval(() => {
@@ -1045,13 +1204,11 @@ function playAudioUrl(
           }
         })
         .catch((err: unknown) => {
-          cleanup();
-          if (seq === speakSeq) setMusicDucked(false);
           const name = err instanceof Error ? err.name : '';
-          resolve(name === 'NotAllowedError' || name === 'AbortError' ? 'blocked' : 'failed');
+          finish(name === 'NotAllowedError' || name === 'AbortError' ? 'blocked' : 'failed');
         });
     } else {
-      resolve('played');
+      finish('played');
     }
   });
 }
@@ -1064,6 +1221,20 @@ async function playStaticClipUrl(
 ): Promise<'played' | 'blocked' | 'failed'> {
   const webAudioRes = await playStaticViaWebAudio(url, seq, rate, onProgress);
   if (webAudioRes === 'played' || seq !== speakSeq) return 'played';
+
+  // If the URL is already a blob: URL (e.g., from /api/tts), play it directly
+  if (url.startsWith('blob:')) {
+    return await playAudioUrl(url, seq, rate, onProgress);
+  }
+
+  // Otherwise read bytes directly from CacheStorage/network into an in-memory Blob URL
+  // so iOS HTMLAudioElement plays 100% offline without triggering SW Range 206 issues.
+  const arr = await fetchVoiceArrayBuffer(url, false);
+  if (seq !== speakSeq) return 'played';
+  if (arr) {
+    const blobUrl = URL.createObjectURL(new Blob([arr], { type: 'audio/mpeg' }));
+    return await playAudioUrl(blobUrl, seq, rate, onProgress, true);
+  }
   return await playAudioUrl(url, seq, rate, onProgress);
 }
 
@@ -1217,6 +1388,7 @@ export function speakFeedback(
     prefixClipId?: string;
     thenText?: string;
     thenClipId?: string;
+    thenItems?: Array<string | { clipId: string; fallbackText?: string }>;
     alsoLevelUp?: boolean;
     interrupt?: boolean;
     onItemStart?: (index: number) => void;
@@ -1234,7 +1406,9 @@ export function speakFeedback(
   if (options?.alsoLevelUp) {
     items.push({ clipId: 'milestone_level_up' });
   }
-  if (options?.thenClipId) {
+  if (options?.thenItems && options.thenItems.length > 0) {
+    items.push(...options.thenItems);
+  } else if (options?.thenClipId) {
     items.push({ clipId: options.thenClipId });
   } else if (options?.thenText) {
     items.push(options.thenText);
@@ -1251,12 +1425,13 @@ export function speakFeedback(
 /** Automatically guide the child through how to play a game, then read the first puzzle prompt. */
 export function speakGameIntro(
   activityId: ActivityId,
-  firstPrompt: string,
+  firstPrompt: string | Array<string | { clipId: string; fallbackText?: string }>,
   enabled: boolean
 ) {
   if (!enabled || typeof window === 'undefined') return;
   const guideId = ACTIVITY_VOICE_GUIDE_IDS[activityId];
-  speakSequence([{ clipId: guideId }, firstPrompt], true);
+  const promptItems = Array.isArray(firstPrompt) ? firstPrompt : [firstPrompt];
+  speakSequence([{ clipId: guideId }, ...promptItems], true);
 }
 
 const checkedStoryAvailability = new Map<string, 'ok' | 'missing'>();
@@ -1268,25 +1443,14 @@ async function resolveRecordedStoryAudioUrl(file: string): Promise<string | null
   if (checkedStoryAvailability.get(url) === 'missing') return null;
   if (checkedStoryAvailability.get(url) === 'ok') return url;
 
-  try {
-    const res = await fetch(url, { cache: 'default' });
-    const ct = (res.headers.get('content-type') || '').toLowerCase();
-    // Ignore Vite SPA HTML fallback when custom recording has not been placed yet
-    if (res.status !== 200 || (!ct.includes('audio') && !ct.includes('octet-stream'))) {
-      checkedStoryAvailability.set(url, 'missing');
-      return null;
-    }
-    const buf = await res.arrayBuffer();
-    if (buf.byteLength < 256) {
-      checkedStoryAvailability.set(url, 'missing');
-      return null;
-    }
-    checkedStoryAvailability.set(url, 'ok');
-    warmedStaticUrls.add(url);
-    return url;
-  } catch {
+  const buf = await fetchVoiceArrayBuffer(url, false);
+  if (!buf) {
+    checkedStoryAvailability.set(url, 'missing');
     return null;
   }
+  checkedStoryAvailability.set(url, 'ok');
+  warmedStaticUrls.add(url);
+  return url;
 }
 
 /** Speak a Home Screen friend story: prefers custom recorded MP3 in /audio/voices/, falls back to TTS/speech in character pitch & pace. */

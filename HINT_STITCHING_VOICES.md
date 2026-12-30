@@ -1,8 +1,8 @@
 # Sunny Paws Math — AI Voice Generator Guide for Stitched Hints
 
-Use this sheet to generate the **25 short reusable clips** that stitch smoothly with the existing `num_0..10.mp3` and `item_*.mp3` files so random and state-based hints work **100% offline** in a single consistent voice.
+> **Status: All 25 stitched hint & plural clips + 4 standalone clips below are now SAVED on disk!** For the **3 remaining catalog clips** (`order_hint_2.mp3`, `clock_hint_2_15.mp3`, `clock_hint_2_30.mp3`), see [`MISSING_VOICES.md`](./MISSING_VOICES.md).
 
-> **Smart fallback built in:** Until all clips for a game's stitched hint are saved in `public/audio/voices/`, that game automatically uses its single full-sentence hint so two different voices are never mixed together. As soon as the `.mp3` files are dropped in and the app restarts/builds, stitched hints and exact beat-synced bouncing activate automatically!
+Use this reference sheet if you ever re-generate any of the **25 short reusable clips** that stitch smoothly with `num_0..10.mp3` and `item_*.mp3` so random and state-based prompts & hints work **100% offline** in a single consistent voice.
 
 ---
 
@@ -107,12 +107,14 @@ Already have singular `item_apple.mp3` .. `item_daisy.mp3`. These 6 plural clips
 
 ---
 
-## Optional: 4 Remaining Non-Stitching Clips
+## Standalone Clips Status & Remaining Missing Files
 
-Your existing `MISSING_VOICES.md` checklist also tracks these 4 standalone lines:
-- `prompt_clock.mp3` — `"What time does the Sunny Clock show?"` (bright, curious)
-- `trace_prompt_5.mp3` — `"Trace the number 5!"` (warm, encouraging)
-- `trace_prompt_8.mp3` — `"Trace the number 8!"` (warm, encouraging)
-- `trace_prompt_9.mp3` — `"Trace the number 9!"` (warm, encouraging)
+Previously listed standalone lines now **saved in `public/audio/voices/`**:
+- `prompt_clock.mp3` — Saved
+- `trace_prompt_5.mp3` — Saved
+- `trace_prompt_8.mp3` — Saved
+- `trace_prompt_9.mp3` — Saved
 
-After dropping the `.mp3` files into `public/audio/voices/`, restart the server or run `npm run sync:voices` so `public/audio/voices/manifest.json` and `MISSING_VOICES.md` update automatically!
+Only **3 catalog clips** remain unrecorded (`order_hint_2.mp3`, `clock_hint_2_15.mp3`, `clock_hint_2_30.mp3`). See [`MISSING_VOICES.md`](./MISSING_VOICES.md) for the exact lines and AI voice generator delivery notes.
+
+After dropping new `.mp3` files into `public/audio/voices/`, restart the server or run `npm run sync:voices` so `public/audio/voices/manifest.json` and `MISSING_VOICES.md` update automatically!

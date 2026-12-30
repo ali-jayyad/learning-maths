@@ -126,6 +126,37 @@ export function buildMathHintSequence(
 }
 
 /**
+ * Stitched pre-saved voice narration for Add Together & Take Away puzzle stories
+ * so every puzzle round speaks with the app voice offline without Web Speech fallback.
+ */
+export function buildMathStorySequence(
+  operation: 'add' | 'sub',
+  a: number,
+  b: number,
+  item: ItemKind
+): VoiceSequenceItem[] {
+  if (operation === 'add') {
+    return [
+      { clipId: 'hint_add_first', fallbackText: 'Count the first group:' },
+      numClip(a),
+      itemClip(item, a),
+      { clipId: 'hint_add_then', fallbackText: 'Now count' },
+      numClip(b),
+      itemClip(item, b),
+      { clipId: 'hint_add_more_fingers', fallbackText: 'more on your fingers!' },
+    ];
+  }
+  return [
+    { clipId: 'hint_sub_start', fallbackText: 'Start with' },
+    numClip(a),
+    itemClip(item, a),
+    numClip(b),
+    { clipId: 'hint_sub_faded_out', fallbackText: 'are faded out.' },
+    { clipId: 'hint_sub_count_left', fallbackText: 'Count the bright ones left!' },
+  ];
+}
+
+/**
  * Basket Count (state-based on current items inside the basket):
  * - check (diff === 0): [0] have, [1] target, [2] tap_check
  * - add (diff > 0): [0] have, [1] count, [2] inside, [3] add, [4] diff, [5] item(s), [6] to_reach, [7] target

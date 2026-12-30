@@ -54,6 +54,7 @@ import {
   playPopSfx,
   playStickerUnlockSfx,
   playTapSfx,
+  resumeVoiceAudioOnVisibility,
   setVoiceStyle,
   speakSequence,
   speakText,
@@ -138,7 +139,7 @@ export default function App() {
     } else {
       window.setTimeout(startMusicIdle, 250);
     }
-    const gestureEvents = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'] as const;
+    const gestureEvents = ['touchend', 'click', 'keydown', 'pointerup'] as const;
     const handleGesture = () => {
       unlockVoiceAudio();
       if (!getActiveProfile(storeRef.current).progress.musicEnabled) return;
@@ -150,7 +151,7 @@ export default function App() {
       if (document.visibilityState === 'hidden') {
         pauseMusicForBackground();
       } else if (document.visibilityState === 'visible') {
-        unlockVoiceAudio();
+        resumeVoiceAudioOnVisibility();
         if (
           getActiveProfile(storeRef.current).progress.musicEnabled &&
           !isMusicRunning()
